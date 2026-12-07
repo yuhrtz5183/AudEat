@@ -55,11 +55,13 @@ class RegistrationApiTest {
   void registersInspector() throws Exception {
     register(
             """
-            {"name": " Ada Inspector ", "email": "Ada@Example.com", "password": "correct-horse",
-             "role": "inspector"}
+            {"firstName": " Ada ", "lastName": " Inspector ", "email": "Ada@Example.com",
+             "password": "correct-horse", "role": "inspector"}
             """)
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.id").isNumber())
+        .andExpect(jsonPath("$.firstName").value("Ada"))
+        .andExpect(jsonPath("$.lastName").value("Inspector"))
         .andExpect(jsonPath("$.name").value("Ada Inspector"))
         .andExpect(jsonPath("$.email").value("ada@example.com"))
         .andExpect(jsonPath("$.role").value("inspector"))
@@ -68,6 +70,8 @@ class RegistrationApiTest {
         .andExpect(jsonPath("$.passwordHash").doesNotExist());
 
     UserAccount saved = users.findByEmail("ada@example.com").orElseThrow();
+    assertThat(saved.getFirstName()).isEqualTo("Ada");
+    assertThat(saved.getLastName()).isEqualTo("Inspector");
     assertThat(saved.getRole()).isEqualTo(Role.INSPECTOR);
     assertThat(saved.getPasswordHash()).isNotEqualTo("correct-horse");
     assertThat(passwordEncoder.matches("correct-horse", saved.getPasswordHash())).isTrue();
@@ -80,8 +84,9 @@ class RegistrationApiTest {
 
     register(
             """
-            {"name": "Sam Owner", "email": "sam@example.com", "password": "tasty-noodles",
-             "role": "owner", "storeName": " River Noodle Bar ", "storeAddress": " 12 River Rd "}
+            {"firstName": "Sam", "lastName": "Owner", "email": "sam@example.com",
+             "password": "tasty-noodles", "role": "owner", "storeName": " River Noodle Bar ",
+             "storeAddress": " 12 River Rd "}
             """)
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.role").value("owner"))
@@ -133,7 +138,8 @@ class RegistrationApiTest {
   void rejectsMissingFields() throws Exception {
     register("{}")
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.errors.name").value("Enter your full name."))
+        .andExpect(jsonPath("$.errors.firstName").value("Enter your first name."))
+        .andExpect(jsonPath("$.errors.lastName").value("Enter your last name."))
         .andExpect(jsonPath("$.errors.email").value("Enter your email."))
         .andExpect(jsonPath("$.errors.password").value("Enter your password."))
         .andExpect(jsonPath("$.errors.role").value("Choose inspector or store owner."));
@@ -154,7 +160,7 @@ class RegistrationApiTest {
   void rejectsInvalidValues() throws Exception {
     register(
             """
-            {"name": "Ada", "email": "ada@example", "password": "seven77", "role": "admin"}
+            {"firstName": "Ada", "lastName": "Inspector", "email": "ada@example", "password": "seven77", "role": "admin"}
             """)
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.errors.email").value("Enter a valid email address."))
@@ -177,7 +183,7 @@ class RegistrationApiTest {
     long before = stores.count();
     String owner =
         """
-        {"name": "Sam Owner", "email": "sam@example.com", "password": "tasty-noodles",
+        {"firstName": "Sam", "lastName": "Owner", "email": "sam@example.com", "password": "tasty-noodles",
          "role": "owner", "storeName": %s, "storeAddress": %s}
         """;
 
@@ -220,7 +226,7 @@ class RegistrationApiTest {
 
   private static String inspector(String email) {
     return """
-        {"name": "Ada Inspector", "email": "%s", "password": "correct-horse",
+        {"firstName": "Ada", "lastName": "Inspector", "email": "%s", "password": "correct-horse",
          "role": "inspector"}
         """
         .formatted(email);

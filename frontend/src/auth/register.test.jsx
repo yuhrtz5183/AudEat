@@ -3,14 +3,16 @@ import { describe, expect, it } from 'vitest'
 import { renderApp, requestsTo, stubApi } from '../test/renderApp.jsx'
 
 const ADA = {
-  name: 'Ada Inspector',
+  firstName: 'Ada',
+  lastName: 'Inspector',
   email: 'ada@example.com',
   password: 'correct-horse',
   role: 'inspector',
 }
 
-async function fillSignup(user, { name, email, password, confirm = password, role, storeName, storeAddress }) {
-  if (name) await user.type(screen.getByLabelText('Full name'), name)
+async function fillSignup(user, { firstName, lastName, email, password, confirm = password, role, storeName, storeAddress }) {
+  if (firstName) await user.type(screen.getByLabelText('First name'), firstName)
+  if (lastName) await user.type(screen.getByLabelText('Last name'), lastName)
   if (email) await user.type(screen.getByLabelText('Email'), email)
   if (role === 'inspector') await user.click(screen.getByRole('radio', { name: /^inspector/i }))
   if (role === 'owner') await user.click(screen.getByRole('radio', { name: /^store owner/i }))
@@ -38,7 +40,15 @@ describe('US 12 Create an account', () => {
     expect(screen.getByLabelText('Email')).toHaveValue(ADA.email)
     expect(screen.getByLabelText('Password')).toHaveValue('')
     expect(requestsTo(fetch, '/api/auth/register')).toEqual([
-      { name: ADA.name, email: ADA.email, password: ADA.password, role: 'inspector', storeName: null, storeAddress: null },
+      {
+        firstName: ADA.firstName,
+        lastName: ADA.lastName,
+        email: ADA.email,
+        password: ADA.password,
+        role: 'inspector',
+        storeName: null,
+        storeAddress: null,
+      },
     ])
     expect(requestsTo(fetch, '/api/stores')).toHaveLength(0)
   })
@@ -49,7 +59,8 @@ describe('US 12 Create an account', () => {
 
     await fillSignup(user, {
       ...ADA,
-      name: 'Sam Owner',
+      firstName: 'Sam',
+      lastName: 'Owner',
       email: 'sam@example.com',
       role: 'owner',
       storeName: 'River Noodle Bar',
@@ -97,12 +108,13 @@ describe('US 12 Create an account', () => {
 
     await submit(user)
 
-    expect(screen.getByLabelText('Full name')).toHaveAccessibleDescription('Enter your full name.')
+    expect(screen.getByLabelText('First name')).toHaveAccessibleDescription('Enter your first name.')
+    expect(screen.getByLabelText('Last name')).toHaveAccessibleDescription('Enter your last name.')
     expect(screen.getByLabelText('Email')).toHaveAccessibleDescription('Enter your email.')
     expect(screen.getByRole('group', { name: 'Account type' })).toHaveAccessibleDescription('Choose inspector or store owner.')
     expect(screen.getByLabelText('Password')).toHaveAccessibleDescription('Enter your password.')
     expect(screen.getByLabelText('Confirm password')).toHaveAccessibleDescription('Confirm your password.')
-    expect(screen.getByLabelText('Full name')).toHaveFocus()
+    expect(screen.getByLabelText('First name')).toHaveFocus()
     expect(requestsTo(fetch, '/api/auth/register')).toHaveLength(0)
   })
 
@@ -134,15 +146,17 @@ describe('US 12 Create an account', () => {
   it('AC 12.3: shows field errors returned by the server next to the field', async () => {
     stubApi({
       override: (method, path) =>
-        path === '/api/auth/register' ? Response.json({ errors: { name: 'Name is too long.' } }, { status: 400 }) : null,
+        path === '/api/auth/register'
+          ? Response.json({ errors: { firstName: 'Use 50 characters or fewer.' } }, { status: 400 })
+          : null,
     })
     const { user } = renderApp('/register')
 
     await fillSignup(user, ADA)
     await submit(user)
 
-    expect(await screen.findByText('Name is too long.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Full name')).toHaveAccessibleDescription('Name is too long.')
+    expect(await screen.findByText('Use 50 characters or fewer.')).toBeInTheDocument()
+    expect(screen.getByLabelText('First name')).toHaveAccessibleDescription('Use 50 characters or fewer.')
   })
 
   it('shows a general error when the server fails, keeping the form filled in', async () => {
@@ -155,7 +169,8 @@ describe('US 12 Create an account', () => {
     await submit(user)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Please try again.')
-    expect(screen.getByLabelText('Full name')).toHaveValue(ADA.name)
+    expect(screen.getByLabelText('First name')).toHaveValue(ADA.firstName)
+    expect(screen.getByLabelText('Last name')).toHaveValue(ADA.lastName)
     expect(screen.getByTestId('location')).toHaveTextContent('/register')
   })
 
@@ -187,6 +202,6 @@ describe('US 12 Create an account', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/login')
     expect(screen.getByLabelText('Email')).toHaveValue(ADA.email)
     expect(screen.getByLabelText('Password')).toHaveValue('')
-    expect(screen.queryByText('Enter your full name.')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('First name')).not.toBeInTheDocument()
   })
 })

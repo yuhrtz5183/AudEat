@@ -172,6 +172,6 @@ public class TestData {
 
   private UserAccount user(String name, Role role, Store store) {
     String email = role.value() + "-" + SEQUENCE.incrementAndGet() + "@example.com";
-    return users.save(new UserAccount(name, email, "unused", role, store, clock.instant()));
+    return users.save(UserAccount.of(name, email, "unused", role, store, clock.instant()));
   }
 }

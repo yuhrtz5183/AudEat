@@ -34,10 +34,10 @@ export const CHECKLIST = [
 export const DEMO_PASSWORD = 'audeat-demo'
 
 export const DEMO_USERS = [
-  demoUser(1, 'Ivy Inspector', 'inspector@audeat.test', null),
-  demoUser(2, 'Bea Owner', 'owner.blueplate@audeat.test', 'Blue Plate Diner'),
-  demoUser(3, 'Cora Owner', 'owner.corner@audeat.test', 'Corner Bakery Co.'),
-  demoUser(4, 'Hal Owner', 'owner.harbor@audeat.test', 'Harbor Noodle House'),
+  demoUser(1, 'Ivy', 'Inspector', 'inspector@audeat.test', null),
+  demoUser(2, 'Bea', 'Owner', 'owner.blueplate@audeat.test', 'Blue Plate Diner'),
+  demoUser(3, 'Cora', 'Owner', 'owner.corner@audeat.test', 'Corner Bakery Co.'),
+  demoUser(4, 'Hal', 'Owner', 'owner.harbor@audeat.test', 'Harbor Noodle House'),
 ]
 
 /** Session users and fixed bearer tokens, so unit tests can call protected routes. */
@@ -54,11 +54,13 @@ export const PNG_1x1 = Uint8Array.from(
   (char) => char.charCodeAt(0),
 )
 
-function demoUser(id, name, email, storeName) {
+function demoUser(id, firstName, lastName, email, storeName) {
   const store = SEED_STORES.find((item) => item.name === storeName)
   return {
     id,
-    name,
+    firstName,
+    lastName,
+    name: `${firstName} ${lastName}`,
     email,
     role: store ? 'owner' : 'inspector',
     storeId: store?.id ?? null,

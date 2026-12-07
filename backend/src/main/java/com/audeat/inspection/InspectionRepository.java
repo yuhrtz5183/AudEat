@@ -17,7 +17,7 @@ public interface InspectionRepository extends JpaRepository<Inspection, Long> {
   @Query(
       """
       select new com.audeat.inspection.InspectionSummaryResponse(
-        i.id, i.inspectionDate, i.inspector.name,
+        i.id, i.inspectionDate, concat(i.inspector.firstName, ' ', i.inspector.lastName),
         (select count(r) from InspectionResult r where r.inspection = i and r.compliant = false),
         case when i.followUpOf is null then false else true end)
       from Inspection i

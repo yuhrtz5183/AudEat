@@ -93,6 +93,12 @@ select {
   margin-bottom: 16px;
 }
 
+.name-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
 .field label,
 .roles legend {
   display: block;
@@ -521,7 +527,8 @@ select {
 }
 
 @media (max-width: 560px) {
-  .role-grid {
+  .role-grid,
+  .name-row {
     grid-template-columns: 1fr;
   }
 }

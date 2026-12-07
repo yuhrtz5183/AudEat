@@ -35,7 +35,7 @@ class TokenServiceTest {
     TokenService tokens =
         new TokenService(config.jwtEncoder(key), PROPERTIES, Clock.fixed(now, ZoneOffset.UTC));
     UserAccount owner =
-        new UserAccount("Sam", "sam@example.com", "hash", Role.OWNER, new Store("S", "A"), now);
+        UserAccount.of("Sam", "sam@example.com", "hash", Role.OWNER, new Store("S", "A"), now);
     ReflectionTestUtils.setField(owner, "id", 42L);
 
     Jwt jwt = config.jwtDecoder(key).decode(tokens.issue(owner));

@@ -3,8 +3,19 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export function validateAuth(mode, values) {
   const errors = {}
 
-  if (mode === 'signup' && !values.name.trim()) {
-    errors.name = 'Enter your full name.'
+  if (mode === 'signup') {
+    const firstName = values.firstName.trim()
+    const lastName = values.lastName.trim()
+    if (!firstName) {
+      errors.firstName = 'Enter your first name.'
+    } else if (firstName.length > 50) {
+      errors.firstName = 'Use 50 characters or fewer.'
+    }
+    if (!lastName) {
+      errors.lastName = 'Enter your last name.'
+    } else if (lastName.length > 50) {
+      errors.lastName = 'Use 50 characters or fewer.'
+    }
   }
 
   if (!values.email.trim()) {
@@ -48,9 +59,11 @@ export function validateAuth(mode, values) {
 }
 
 export function focusFirstError(errors) {
-  const id = errors.name
-    ? 'name'
-    : errors.email
+  const id = errors.firstName
+    ? 'firstName'
+    : errors.lastName
+      ? 'lastName'
+      : errors.email
       ? 'email'
       : errors.role
         ? 'role-inspector'

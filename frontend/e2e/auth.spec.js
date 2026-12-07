@@ -5,9 +5,10 @@ function uniqueEmail(prefix) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`
 }
 
-async function register(page, { name, email, password, role, storeName, storeAddress }) {
+async function register(page, { firstName, lastName, email, password, role, storeName, storeAddress }) {
   await page.goto('/register')
-  await page.getByLabel('Full name').fill(name)
+  await page.getByLabel('First name').fill(firstName)
+  await page.getByLabel('Last name').fill(lastName)
   await page.getByLabel('Email').fill(email)
   await page.getByRole('radio', { name: role === 'owner' ? /^Store owner/ : /^Inspector/ }).check()
   if (storeName) await page.getByLabel('Store name').fill(storeName)
@@ -25,7 +26,8 @@ async function signIn(page, { email, password }) {
 
 test('AC 12.1 + 13.1: a store owner registers, logs in, and lands on their store', async ({ page }) => {
   const owner = {
-    name: 'Sam Owner',
+    firstName: 'Sam',
+    lastName: 'Owner',
     email: uniqueEmail('owner'),
     password: 'tasty-noodles',
     role: 'owner',
@@ -46,7 +48,7 @@ test('AC 12.1 + 13.1: a store owner registers, logs in, and lands on their store
 })
 
 test('AC 12.1 + 13.1: an inspector registers, logs in, and lands on the store list', async ({ page }) => {
-  const inspector = { name: 'Ada Inspector', email: uniqueEmail('inspector'), password: 'correct-horse', role: 'inspector' }
+  const inspector = { firstName: 'Ada', lastName: 'Inspector', email: uniqueEmail('inspector'), password: 'correct-horse', role: 'inspector' }
 
   await register(page, inspector)
   await expect(page.getByRole('status')).toBeVisible()
@@ -61,7 +63,7 @@ test('AC 12.1 + 13.1: an inspector registers, logs in, and lands on the store li
 })
 
 test('AC 12.2: a duplicate email is rejected next to the email field', async ({ page }) => {
-  const inspector = { name: 'Ada Inspector', email: uniqueEmail('dupe'), password: 'correct-horse', role: 'inspector' }
+  const inspector = { firstName: 'Ada', lastName: 'Inspector', email: uniqueEmail('dupe'), password: 'correct-horse', role: 'inspector' }
 
   await register(page, inspector)
   await expect(page.getByRole('status')).toBeVisible()
@@ -83,7 +85,8 @@ test('AC 12.3: invalid fields are flagged without creating the account', async (
   await page.getByLabel('Password', { exact: true }).fill('short')
   await page.getByRole('button', { name: 'Create', exact: true }).click()
 
-  await expect(page.getByLabel('Full name')).toHaveAccessibleDescription('Enter your full name.')
+  await expect(page.getByLabel('First name')).toHaveAccessibleDescription('Enter your first name.')
+  await expect(page.getByLabel('Last name')).toHaveAccessibleDescription('Enter your last name.')
   await expect(page.getByLabel('Email')).toHaveAccessibleDescription('Enter a valid email address.')
   await expect(page.getByText('Choose inspector or store owner.')).toBeVisible()
   await expect(page.getByLabel('Password', { exact: true })).toHaveAccessibleDescription('Use at least 8 characters.')
@@ -91,7 +94,7 @@ test('AC 12.3: invalid fields are flagged without creating the account', async (
 })
 
 test('AC 13.2 + 13.4: wrong credentials show one generic message with a sign-up link', async ({ page }) => {
-  const inspector = { name: 'Ada Inspector', email: uniqueEmail('creds'), password: 'correct-horse', role: 'inspector' }
+  const inspector = { firstName: 'Ada', lastName: 'Inspector', email: uniqueEmail('creds'), password: 'correct-horse', role: 'inspector' }
   await register(page, inspector)
   await expect(page.getByRole('status')).toBeVisible()
 
@@ -162,7 +165,7 @@ test('AC 13.3: an expired login redirects to the login page', async ({ page }) =
 })
 
 test('signing out ends the session', async ({ page }) => {
-  const inspector = { name: 'Ada Inspector', email: uniqueEmail('signout'), password: 'correct-horse', role: 'inspector' }
+  const inspector = { firstName: 'Ada', lastName: 'Inspector', email: uniqueEmail('signout'), password: 'correct-horse', role: 'inspector' }
   await register(page, inspector)
   await expect(page.getByRole('status')).toBeVisible()
   await signIn(page, inspector)
