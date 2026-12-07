@@ -325,6 +325,19 @@ describe('history (AC 8.1, 9.1)', () => {
 })
 
 describe('I8 ticket queues', () => {
+  it('AC 11.1–11.3: lists past-deadline tickets that are not approved', () => {
+    const { get } = setup()
+    const overdue = get('inspector', '/api/tickets?status=overdue').body
+
+    expect(overdue.map((ticket) => ticket.issue.comment)).toEqual(['Walk-in cooler read 48°F.'])
+    expect(overdue[0]).toMatchObject({
+      storeName: 'Blue Plate Diner',
+      deadline: '2026-10-31',
+      overdue: true,
+      daysOverdue: 2,
+    })
+  })
+
   it('lists awaiting_review and follow_up_scheduled tickets across stores', () => {
     const { get } = setup()
     expect(get('inspector', '/api/tickets?status=awaiting_review').body.map((ticket) => ticket.issue.comment))
@@ -340,7 +353,7 @@ describe('I8 ticket queues', () => {
     const { get } = setup()
     const unknown = { status: 400, body: { message: 'Unknown ticket status.' } }
     expect(get('inspector', '/api/tickets')).toEqual(unknown)
-    expect(get('inspector', '/api/tickets?status=overdue')).toEqual(unknown)
+    expect(get('inspector', '/api/tickets?status=late')).toEqual(unknown)
     expect(get('inspector', '/api/tickets?status=AWAITING_REVIEW')).toEqual(unknown)
   })
 })
