@@ -53,7 +53,7 @@ public class AuthService {
     this.unknownUserHash = passwordEncoder.encode("audeat-unknown-user");
   }
 
-  /** Creates an inspector, or a store owner tied to an existing store. */
+  /** Creates an inspector, or a store owner and the store they named. */
   @Transactional
   public UserResponse register(RegisterRequest request) {
     Role role = Role.fromValue(request.role()).orElseThrow();
@@ -63,12 +63,13 @@ public class AuthService {
     if (request.password().getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
       errors.put("password", "Use a shorter password.");
     }
-    Optional<Store> store = Optional.empty();
+    String storeName = null;
+    String storeAddress = null;
     if (role == Role.OWNER) {
-      store = Optional.ofNullable(request.storeId()).flatMap(stores::findById);
-      if (store.isEmpty()) {
-        errors.put("storeId", "Choose your store.");
-      }
+      storeName = requireStoreText(errors, request.storeName(), "storeName", 120, "Enter your store's name.");
+      storeAddress =
+          requireStoreText(
+              errors, request.storeAddress(), "storeAddress", 200, "Enter your store's address.");
     }
     if (!errors.isEmpty()) {
       throw new InvalidFields(errors);
@@ -77,15 +78,19 @@ public class AuthService {
       throw new EmailAlreadyRegistered();
     }
 
+    Store store = role == Role.OWNER ? new Store(storeName, storeAddress) : null;
     UserAccount user =
         new UserAccount(
             request.name().trim(),
             email,
             passwordEncoder.encode(request.password()),
             role,
-            store.orElse(null),
+            store,
             clock.instant());
     try {
+      if (store != null) {
+        stores.save(store);
+      }
       users.saveAndFlush(user);
     } catch (DataIntegrityViolationException e) {
       // Another request registered the same email between the check and the insert.
@@ -114,5 +119,20 @@ public class AuthService {
 
   private static String normalizeEmail(String email) {
     return email.trim().toLowerCase(Locale.ROOT);
+  }
+
+  /** Returns the trimmed value, or null after recording a missing or too-long field. */
+  private static String requireStoreText(
+      Map<String, String> errors, String value, String field, int max, String missing) {
+    String trimmed = value == null ? "" : value.trim();
+    if (trimmed.isEmpty()) {
+      errors.put(field, missing);
+      return null;
+    }
+    if (trimmed.length() > max) {
+      errors.put(field, "Use " + max + " characters or fewer.");
+      return null;
+    }
+    return trimmed;
   }
 }

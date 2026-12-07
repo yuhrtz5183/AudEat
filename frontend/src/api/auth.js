@@ -3,8 +3,9 @@ import { request } from './client.js'
 /*
  * Contract expected from the Spring Boot API (role is 'inspector' or 'owner'):
  *
- *   POST /api/auth/register  { name, email, password, role, storeId? }
+ *   POST /api/auth/register  { name, email, password, role, storeName?, storeAddress? }
  *     201 { id, name, email, role, storeId, storeName }
+ *     A store owner also sends storeName and storeAddress; that creates their store.
  *     400 { errors: { [field]: message } } for invalid fields
  *     409 when the email is already registered
  *
@@ -12,7 +13,7 @@ import { request } from './client.js'
  *     200 { token, user: { id, name, email, role, storeId, storeName } }
  *     401 for a wrong password or an unregistered email (same response for both)
  *
- *   GET /api/stores  (public, used by registration)
+ *   GET /api/stores  (public)
  *     200 [{ id, name, address }]
  */
 
@@ -25,7 +26,8 @@ export function register(values) {
       email: values.email.trim(),
       password: values.password,
       role: values.role,
-      storeId: values.role === 'owner' ? values.storeId : null,
+      storeName: values.role === 'owner' ? values.storeName.trim() : null,
+      storeAddress: values.role === 'owner' ? values.storeAddress.trim() : null,
     },
   })
 }
@@ -38,7 +40,7 @@ export function login({ email, password }) {
   })
 }
 
-/** Lists the stores a store owner can register against. */
+/** Lists every store. */
 export function fetchStores() {
   return request('/api/stores')
 }

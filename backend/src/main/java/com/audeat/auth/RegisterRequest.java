@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 
 /**
  * Body of {@code POST /api/auth/register}. Messages match the frontend's so they can be shown
- * next to the field (AC 12.3). The store is checked in {@link AuthService}.
+ * next to the field (AC 12.3). A store owner's new store is checked in {@link AuthService}.
  */
 public record RegisterRequest(
     @NotBlank(message = "Enter your full name.")
@@ -23,4 +23,5 @@ public record RegisterRequest(
     @NotNull(message = "Choose inspector or store owner.")
         @Pattern(regexp = "inspector|owner", message = "Choose inspector or store owner.")
         String role,
-    Long storeId) {}
+    String storeName,
+    String storeAddress) {}

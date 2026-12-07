@@ -5,12 +5,13 @@ function uniqueEmail(prefix) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`
 }
 
-async function register(page, { name, email, password, role, store }) {
+async function register(page, { name, email, password, role, storeName, storeAddress }) {
   await page.goto('/register')
   await page.getByLabel('Full name').fill(name)
   await page.getByLabel('Email').fill(email)
   await page.getByRole('radio', { name: role === 'owner' ? /^Store owner/ : /^Inspector/ }).check()
-  if (store) await page.getByLabel('Your store', { exact: true }).selectOption({ label: store })
+  if (storeName) await page.getByLabel('Store name').fill(storeName)
+  if (storeAddress) await page.getByLabel('Store address').fill(storeAddress)
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByLabel('Confirm password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Create', exact: true }).click()
@@ -23,17 +24,25 @@ async function signIn(page, { email, password }) {
 }
 
 test('AC 12.1 + 13.1: a store owner registers, logs in, and lands on their store', async ({ page }) => {
-  const owner = { name: 'Sam Owner', email: uniqueEmail('owner'), password: 'tasty-noodles', role: 'owner' }
+  const owner = {
+    name: 'Sam Owner',
+    email: uniqueEmail('owner'),
+    password: 'tasty-noodles',
+    role: 'owner',
+    storeName: 'River Noodle Bar',
+    storeAddress: '12 River Rd',
+  }
 
-  await register(page, { ...owner, store: 'Harbor Noodle House · 88 Wharf Ave' })
+  await register(page, owner)
   await expect(page.getByRole('status')).toHaveText('Account created. Sign in to continue.')
   await expect(page).toHaveURL(/\/login$/)
   await expect(page.getByLabel('Email')).toHaveValue(owner.email)
 
   await signIn(page, owner)
   await expect(page).toHaveURL(/\/my-store$/)
-  await expect(page.getByRole('heading', { name: 'Harbor Noodle House' })).toBeVisible()
-  await expect(page).toHaveTitle('Harbor Noodle House')
+  await expect(page.getByRole('heading', { name: 'River Noodle Bar' })).toBeVisible()
+  await expect(page.getByText('12 River Rd')).toBeVisible()
+  await expect(page).toHaveTitle('River Noodle Bar')
 })
 
 test('AC 12.1 + 13.1: an inspector registers, logs in, and lands on the store list', async ({ page }) => {
@@ -46,8 +55,9 @@ test('AC 12.1 + 13.1: an inspector registers, logs in, and lands on the store li
   await expect(page).toHaveURL(/\/stores$/)
   await expect(page.getByRole('heading', { name: 'Stores' })).toBeVisible()
   const stores = page.getByRole('list', { name: 'Stores' })
-  await expect(stores.getByRole('listitem')).toHaveCount(3)
+  await expect(stores).toContainText('Blue Plate Diner')
   await expect(stores).toContainText('Harbor Noodle House')
+  await expect(stores).toContainText('Corner Bakery Co.')
 })
 
 test('AC 12.2: a duplicate email is rejected next to the email field', async ({ page }) => {

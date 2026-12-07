@@ -15,7 +15,7 @@ const ROUTES = [...sharedRoutes, ...ownerRoutes, ...inspectorRoutes]
 
 /** `today` ('YYYY-MM-DD') pins the date the seed and the derived values are relative to. */
 export function createMockBackend({ stores = SEED_STORES, today } = {}) {
-  const db = createTables(stores)
+  const db = createTables(stores.map((store) => ({ ...store })))
   seedDatabase(db, today ?? localToday())
   const sessions = new Map(Object.entries(MOCK_TOKENS).map(([key, token]) => [token, MOCK_USERS[key].id]))
 
@@ -25,22 +25,29 @@ export function createMockBackend({ stores = SEED_STORES, today } = {}) {
 
   function register(body) {
     const errors = {}
-    const store = stores.find((item) => String(item.id) === String(body.storeId))
+    const storeName = typeof body.storeName === 'string' ? body.storeName.trim() : ''
+    const storeAddress = typeof body.storeAddress === 'string' ? body.storeAddress.trim() : ''
     if (!body.name?.trim()) errors.name = 'Name is required.'
     if (!EMAIL.test(body.email ?? '')) errors.email = 'Email is invalid.'
     if ((body.password ?? '').length < 8) errors.password = 'Password must be at least 8 characters.'
     if (!ROLES.includes(body.role)) errors.role = 'Role is required.'
-    if (body.role === 'owner' && !store) errors.storeId = 'Store is required.'
+    if (body.role === 'owner') {
+      if (!storeName) errors.storeName = "Enter your store's name."
+      else if (storeName.length > 120) errors.storeName = 'Use 120 characters or fewer.'
+      if (!storeAddress) errors.storeAddress = "Enter your store's address."
+      else if (storeAddress.length > 200) errors.storeAddress = 'Use 200 characters or fewer.'
+    }
     if (Object.keys(errors).length > 0) return { status: 400, body: { errors } }
 
     if (findUser(body.email)) return { status: 409, body: { message: 'Email is already registered.' } }
 
+    const store = body.role === 'owner' ? db.insert('stores', { name: storeName, address: storeAddress }) : null
     const user = db.insert('users', {
       name: body.name.trim(),
       email: body.email,
       role: body.role,
-      storeId: body.role === 'owner' ? store.id : null,
-      storeName: body.role === 'owner' ? store.name : null,
+      storeId: store?.id ?? null,
+      storeName: store?.name ?? null,
       password: body.password,
     })
     return { status: 201, body: publicUser(user) }
@@ -67,7 +74,7 @@ export function createMockBackend({ stores = SEED_STORES, today } = {}) {
     handle(method, url, body = {}, { authorization } = {}) {
       const { pathname, searchParams } = new URL(url, 'http://mock')
       if (method === 'GET' && pathname === '/api/stores') {
-        return { status: 200, body: stores.toSorted((a, b) => a.name.localeCompare(b.name)) }
+        return { status: 200, body: db.stores.toSorted((a, b) => a.name.localeCompare(b.name)) }
       }
       if (method === 'POST' && pathname === '/api/auth/register') return register(body)
       if (method === 'POST' && pathname === '/api/auth/login') return login(body)

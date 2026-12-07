@@ -9,15 +9,13 @@ const ADA = {
   role: 'inspector',
 }
 
-async function fillSignup(user, { name, email, password, confirm = password, role, storeName }) {
+async function fillSignup(user, { name, email, password, confirm = password, role, storeName, storeAddress }) {
   if (name) await user.type(screen.getByLabelText('Full name'), name)
   if (email) await user.type(screen.getByLabelText('Email'), email)
   if (role === 'inspector') await user.click(screen.getByRole('radio', { name: /^inspector/i }))
   if (role === 'owner') await user.click(screen.getByRole('radio', { name: /^store owner/i }))
-  if (storeName) {
-    const option = await screen.findByRole('option', { name: new RegExp(storeName) })
-    await user.selectOptions(screen.getByLabelText('Your store'), option)
-  }
+  if (storeName) await user.type(screen.getByLabelText('Store name'), storeName)
+  if (storeAddress) await user.type(screen.getByLabelText('Store address'), storeAddress)
   if (password) await user.type(screen.getByLabelText('Password'), password)
   if (confirm) await user.type(screen.getByLabelText('Confirm password'), confirm)
 }
@@ -40,25 +38,37 @@ describe('US 12 Create an account', () => {
     expect(screen.getByLabelText('Email')).toHaveValue(ADA.email)
     expect(screen.getByLabelText('Password')).toHaveValue('')
     expect(requestsTo(fetch, '/api/auth/register')).toEqual([
-      { name: ADA.name, email: ADA.email, password: ADA.password, role: 'inspector', storeId: null },
+      { name: ADA.name, email: ADA.email, password: ADA.password, role: 'inspector', storeName: null, storeAddress: null },
     ])
     expect(requestsTo(fetch, '/api/stores')).toHaveLength(0)
   })
 
-  it('AC 12.1: registers a store owner against the store selected from the list', async () => {
+  it('AC 12.1: registers a store owner and creates the store they named', async () => {
     const { fetch } = stubApi()
     const { user } = renderApp('/register')
 
-    await fillSignup(user, { ...ADA, name: 'Sam Owner', email: 'sam@example.com', role: 'owner', storeName: 'Harbor Noodle House' })
+    await fillSignup(user, {
+      ...ADA,
+      name: 'Sam Owner',
+      email: 'sam@example.com',
+      role: 'owner',
+      storeName: 'River Noodle Bar',
+      storeAddress: '12 River Rd',
+    })
     await submit(user)
 
     expect(await screen.findByRole('status')).toHaveTextContent('Account created.')
-    expect(requestsTo(fetch, '/api/auth/register')[0]).toMatchObject({ role: 'owner', storeId: '2' })
+    expect(requestsTo(fetch, '/api/auth/register')[0]).toMatchObject({
+      role: 'owner',
+      storeName: 'River Noodle Bar',
+      storeAddress: '12 River Rd',
+    })
 
-    // The account carries the selected role and store: signing in lands on that store.
+    // The account carries the new store: signing in lands on it.
     await user.type(screen.getByLabelText('Password'), ADA.password)
     await user.click(screen.getByRole('button', { name: 'Continue' }))
-    expect(await screen.findByRole('heading', { name: 'Harbor Noodle House' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'River Noodle Bar' })).toBeInTheDocument()
+    expect(await screen.findByText('12 River Rd')).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent('/my-store')
   })
 
@@ -108,16 +118,16 @@ describe('US 12 Create an account', () => {
     expect(requestsTo(fetch, '/api/auth/register')).toHaveLength(0)
   })
 
-  it('AC 12.3: requires a store owner to select a store', async () => {
+  it("AC 12.3: requires a store owner to name their store and its address", async () => {
     const { fetch } = stubApi()
     const { user } = renderApp('/register')
 
     await fillSignup(user, { ...ADA, role: 'owner' })
-    await screen.findByRole('option', { name: /Blue Plate Diner/ })
     await submit(user)
 
-    expect(screen.getByLabelText('Your store')).toHaveAccessibleDescription('Choose your store.')
-    expect(screen.getByLabelText('Your store')).toHaveFocus()
+    expect(screen.getByLabelText('Store name')).toHaveAccessibleDescription("Enter your store's name.")
+    expect(screen.getByLabelText('Store address')).toHaveAccessibleDescription("Enter your store's address.")
+    expect(screen.getByLabelText('Store name')).toHaveFocus()
     expect(requestsTo(fetch, '/api/auth/register')).toHaveLength(0)
   })
 
@@ -133,20 +143,6 @@ describe('US 12 Create an account', () => {
 
     expect(await screen.findByText('Name is too long.')).toBeInTheDocument()
     expect(screen.getByLabelText('Full name')).toHaveAccessibleDescription('Name is too long.')
-  })
-
-  it('offers a retry when the store list fails to load', async () => {
-    let failures = 1
-    stubApi({
-      override: (method, path) =>
-        path === '/api/stores' && failures-- > 0 ? new Response('', { status: 503 }) : null,
-    })
-    const { user } = renderApp('/register')
-
-    await user.click(screen.getByRole('radio', { name: /^store owner/i }))
-    await user.click(await screen.findByRole('button', { name: 'Try again' }))
-
-    expect(await screen.findByRole('option', { name: /Corner Bakery Co\./ })).toBeInTheDocument()
   })
 
   it('shows a general error when the server fails, keeping the form filled in', async () => {

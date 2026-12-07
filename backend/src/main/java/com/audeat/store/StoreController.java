@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Store endpoints. The list is public because registration (US 12) needs it. */
+/** Store endpoints. The list is public so anyone can browse stores. */
 @RestController
 @RequestMapping("/api/stores")
 public class StoreController {
