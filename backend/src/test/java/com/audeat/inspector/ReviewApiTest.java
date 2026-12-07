@@ -148,9 +148,55 @@ class ReviewApiTest {
   }
 
   @Test
+  @DisplayName("AC 11.1: lists an overdue ticket with its store, issue, deadline and days overdue")
+  void listsOverdueTickets() throws Exception {
+    Inspection inspection = testData.submittedInspection(bluePlate, inspector, 1);
+    RemediationTicket past =
+        testData.ticket(result(inspection, 1), TicketStatus.OPEN, today.minusDays(3));
+
+    as(inspector, get("/api/tickets").param("status", "overdue"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].id").value(past.getId()))
+        .andExpect(jsonPath("$[0].storeName").value("Blue Plate Diner"))
+        .andExpect(jsonPath("$[0].issue.comment").value("Flagged requirement 1."))
+        .andExpect(jsonPath("$[0].deadline").value(today.minusDays(3).toString()))
+        .andExpect(jsonPath("$[0].overdue").value(true))
+        .andExpect(jsonPath("$[0].daysOverdue").value(3));
+  }
+
+  @Test
+  @DisplayName("AC 11.2: an approved ticket past its deadline is not listed")
+  void excludesApprovedTickets() throws Exception {
+    Inspection inspection = testData.submittedInspection(bluePlate, inspector, 1, 4);
+    RemediationTicket past =
+        testData.ticket(result(inspection, 1), TicketStatus.OPEN, today.minusDays(3));
+    testData.ticket(result(inspection, 4), TicketStatus.APPROVED, today.minusDays(5));
+
+    as(inspector, get("/api/tickets").param("status", "overdue"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].id").value(past.getId()));
+  }
+
+  @Test
+  @DisplayName("AC 11.3: a ticket due today is not listed")
+  void excludesTicketDueToday() throws Exception {
+    Inspection inspection = testData.submittedInspection(bluePlate, inspector, 1, 3);
+    RemediationTicket past =
+        testData.ticket(result(inspection, 1), TicketStatus.OPEN, today.minusDays(3));
+    testData.ticket(result(inspection, 3), TicketStatus.OPEN, today);
+
+    as(inspector, get("/api/tickets").param("status", "overdue"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].id").value(past.getId()));
+  }
+
+  @Test
   @DisplayName("an unknown status is rejected, and a missing ticket is a 404")
   void unknownStatusAndMissingTicket() throws Exception {
-    as(inspector, get("/api/tickets").param("status", "overdue"))
+    as(inspector, get("/api/tickets").param("status", "late"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value("Unknown ticket status."));
     as(inspector, get("/api/tickets/99999"))

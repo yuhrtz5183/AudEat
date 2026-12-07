@@ -56,8 +56,11 @@ public class ReviewService {
     this.clock = clock;
   }
 
-  /** Tickets in one status, nearest deadline first (US 6, AC 7.3). */
+  /** Tickets in one status, nearest deadline first (US 6, AC 7.3), or the overdue list (US 11). */
   public List<TicketSummaryResponse> queue(String status) {
+    if ("overdue".equals(status)) {
+      return views.summaries(tickets.findOverdueForInspector(LocalDate.now(clock)));
+    }
     TicketStatus parsed =
         TicketStatus.fromValue(status == null ? "" : status).orElseThrow(UnknownTicketStatus::new);
     return views.summaries(tickets.findByStatusForInspector(parsed));

@@ -79,7 +79,7 @@ store id: they always use the signed-in owner's store.
 | `POST /api/inspections/{id}/submit` | Inspector | Submit a draft or a follow-up (AC 1.2, 1.3, 7.3) | 200 `InspectionDetailResponse`; 400 `errors["results.{id}"]`; 404; 409 | planned |
 | `GET /api/stores/{storeId}/inspections` | Inspector | A store's inspection history (US 8) | 200 `[InspectionSummaryResponse]`; 404 `Store not found.` | planned |
 | `POST /api/results/{resultId}/ticket` | Inspector | Create a ticket `{requiredRemediation, deadline}` (US 3) | 201 `TicketDetailResponse`; 400 `errors.deadline` `A deadline is required.`; 404; 409 | planned |
-| `GET /api/tickets?status=awaiting_review` or `follow_up_scheduled` | Inspector | Review queue and follow-ups to complete (US 6, AC 7.3) | 200 `[TicketSummaryResponse]`; 400 `Unknown ticket status.` | planned |
+| `GET /api/tickets?status=awaiting_review`, `follow_up_scheduled`, or `overdue` | Inspector | Review queue, follow-ups to complete, and tickets past their deadline that are not approved (US 6, AC 7.3, US 11). A deadline of today is not overdue | 200 `[TicketSummaryResponse]`; 400 `Unknown ticket status.` | done |
 | `GET /api/tickets/{ticketId}` | Inspector | One ticket (US 6) | 200 `TicketDetailResponse`; 404 `Ticket not found.` | planned |
 | `POST /api/tickets/{ticketId}/review` | Inspector | `{decision: approved \| rejected \| follow_up, comment, followUpDate}` (US 6, 7) | 200 `TicketDetailResponse`; 400 (e.g. `The follow-up date must be in the future.`); 404; 409 | planned |
 

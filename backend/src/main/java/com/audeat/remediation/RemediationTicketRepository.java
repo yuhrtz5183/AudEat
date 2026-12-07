@@ -1,5 +1,6 @@
 package com.audeat.remediation;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -45,4 +46,17 @@ public interface RemediationTicketRepository extends JpaRepository<RemediationTi
         join fetch r.inspection i join fetch i.store
       where t.status = :status order by t.deadline, t.id""")
   List<RemediationTicket> findByStatusForInspector(TicketStatus status);
+
+  /**
+   * Open tickets whose deadline is before today, oldest deadline first (AC 11.1). Approved
+   * tickets are excluded, and a deadline of today is not overdue (AC 11.2, 11.3).
+   */
+  @Query(
+      """
+      select t from RemediationTicket t join fetch t.result r join fetch r.requirement
+        join fetch r.inspection i join fetch i.store
+      where t.status <> com.audeat.remediation.TicketStatus.APPROVED
+        and t.deadline < :today
+      order by t.deadline, t.id""")
+  List<RemediationTicket> findOverdueForInspector(LocalDate today);
 }

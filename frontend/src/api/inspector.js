@@ -50,7 +50,7 @@ export function createTicket(resultId, { requiredRemediation, deadline }) {
   })
 }
 
-/** Tickets across all stores with the given status, e.g. 'awaiting_review'. */
+/** Tickets across all stores: a status, or 'overdue' for past-deadline tickets that are not approved. */
 export function fetchTickets(status) {
   return request(`/api/tickets?${new URLSearchParams({ status })}`)
 }
