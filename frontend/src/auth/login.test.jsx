@@ -3,13 +3,19 @@ import { describe, expect, it } from 'vitest'
 import { renderApp, requestsTo, stubApi } from '../test/renderApp.jsx'
 
 const INSPECTOR = { name: 'Ada Inspector', email: 'ada@example.com', password: 'correct-horse', role: 'inspector' }
-const OWNER = { name: 'Sam Owner', email: 'sam@example.com', password: 'tasty-noodles', role: 'owner', storeId: '2' }
+const OWNER = {
+  name: 'Sam Owner',
+  email: 'sam@example.com',
+  password: 'tasty-noodles',
+  role: 'owner',
+  storeName: 'Harbor Noodle House',
+  storeAddress: '88 Wharf Ave',
+}
 const SESSION_KEY = 'audeat.session'
 
-function seedUsers() {
+function seedUsers(users = [INSPECTOR, OWNER]) {
   const api = stubApi()
-  api.backend.handle('POST', '/api/auth/register', INSPECTOR)
-  api.backend.handle('POST', '/api/auth/register', OWNER)
+  for (const account of users) api.backend.handle('POST', '/api/auth/register', account)
   return api
 }
 
@@ -34,7 +40,7 @@ async function signIn(user, { email, password }, { remember = false } = {}) {
 
 describe('US 13 Log in', () => {
   it('AC 13.1: logs an inspector in and shows the store list', async () => {
-    const { fetch } = seedUsers()
+    const { fetch } = seedUsers([INSPECTOR])
     const { user } = renderApp('/login')
 
     await signIn(user, { ...INSPECTOR, email: `  ${INSPECTOR.email} ` })
