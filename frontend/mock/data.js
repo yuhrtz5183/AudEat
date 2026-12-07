@@ -17,6 +17,10 @@ export const conflict = (message) => new HttpError(409, { message })
 /** Empty tables. `insert` gives new rows the next numeric id, as the database does. */
 export function createTables(stores) {
   const lastIds = {}
+  for (const store of stores) {
+    const id = Number(store.id)
+    if (Number.isFinite(id)) lastIds.stores = Math.max(lastIds.stores ?? 0, id)
+  }
   return {
     stores,
     users: [],

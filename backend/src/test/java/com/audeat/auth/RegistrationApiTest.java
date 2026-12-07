@@ -12,6 +12,7 @@ import com.audeat.store.StoreRepository;
 import com.audeat.user.Role;
 import com.audeat.user.UserAccount;
 import com.audeat.user.UserAccountRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,13 +43,20 @@ class RegistrationApiTest {
     users.deleteAll();
   }
 
+  @AfterEach
+  void removeStoresCreatedByRegistration() {
+    inspections.deleteAllInBatch();
+    users.deleteAll();
+    stores.deleteAll(stores.findAll().stream().filter(store -> store.getId() > 3).toList());
+  }
+
   @Test
   @DisplayName("AC 12.1: registers an inspector with the selected role and a hashed password")
   void registersInspector() throws Exception {
     register(
             """
             {"name": " Ada Inspector ", "email": "Ada@Example.com", "password": "correct-horse",
-             "role": "inspector", "storeId": null}
+             "role": "inspector"}
             """)
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.id").isNumber())
@@ -66,31 +74,46 @@ class RegistrationApiTest {
   }
 
   @Test
-  @DisplayName("AC 12.1: registers a store owner against the store selected from the list")
-  void registersOwnerWithStore() throws Exception {
-    Store harbor = store("Harbor Noodle House");
+  @DisplayName("AC 12.1: registers a store owner and creates the store they named")
+  void registersOwnerWithNewStore() throws Exception {
+    long before = stores.count();
 
-    // The frontend sends the id from a <select>, so it arrives as a string.
     register(
             """
             {"name": "Sam Owner", "email": "sam@example.com", "password": "tasty-noodles",
-             "role": "owner", "storeId": "%d"}
-            """
-                .formatted(harbor.getId()))
+             "role": "owner", "storeName": " River Noodle Bar ", "storeAddress": " 12 River Rd "}
+            """)
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.role").value("owner"))
-        .andExpect(jsonPath("$.storeId").value(harbor.getId()))
-        .andExpect(jsonPath("$.storeName").value("Harbor Noodle House"));
+        .andExpect(jsonPath("$.storeId").isNumber())
+        .andExpect(jsonPath("$.storeName").value("River Noodle Bar"));
 
-    assertThat(users.findByEmail("sam@example.com").orElseThrow().getRole()).isEqualTo(Role.OWNER);
+    UserAccount saved = users.findByEmail("sam@example.com").orElseThrow();
+    Store created =
+        stores.findAll().stream()
+            .filter(store -> store.getName().equals("River Noodle Bar"))
+            .findFirst()
+            .orElseThrow();
+    assertThat(saved.getRole()).isEqualTo(Role.OWNER);
+    assertThat(created.getAddress()).isEqualTo("12 River Rd");
+    assertThat(created.getId()).isGreaterThan(3);
+    assertThat(stores.count()).isEqualTo(before + 1);
   }
 
   @Test
   @DisplayName("AC 12.1: an inspector is never tied to a store")
   void ignoresStoreForInspector() throws Exception {
-    register(inspector("ada@example.com").replace("\"storeId\": null", "\"storeId\": 1"))
+    long before = stores.count();
+
+    register(
+            inspector("ada@example.com")
+                .replace(
+                    "\"role\": \"inspector\"",
+                    "\"role\": \"inspector\", \"storeName\": \"Not a store\", \"storeAddress\": \"1 Nowhere\""))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.storeId").value(nullValue()));
+
+    assertThat(stores.count()).isEqualTo(before);
   }
 
   @Test
@@ -149,22 +172,29 @@ class RegistrationApiTest {
   }
 
   @Test
-  @DisplayName("AC 12.3: requires a store owner to choose an existing store")
+  @DisplayName("AC 12.3: requires a store owner to name their store and its address")
   void requiresStoreForOwner() throws Exception {
+    long before = stores.count();
     String owner =
         """
         {"name": "Sam Owner", "email": "sam@example.com", "password": "tasty-noodles",
-         "role": "owner", "storeId": %s}
+         "role": "owner", "storeName": %s, "storeAddress": %s}
         """;
 
-    register(owner.formatted("null"))
+    register(owner.formatted("null", "null"))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.errors.storeId").value("Choose your store."));
-    register(owner.formatted("999999"))
+        .andExpect(jsonPath("$.errors.storeName").value("Enter your store's name."))
+        .andExpect(jsonPath("$.errors.storeAddress").value("Enter your store's address."));
+    register(owner.formatted("\"  \"", "\"12 River Rd\""))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.errors.storeId").value("Choose your store."));
+        .andExpect(jsonPath("$.errors.storeName").value("Enter your store's name."));
+    register(owner.formatted("\"" + "n".repeat(121) + "\"", "\"" + "a".repeat(201) + "\""))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors.storeName").value("Use 120 characters or fewer."))
+        .andExpect(jsonPath("$.errors.storeAddress").value("Use 200 characters or fewer."));
 
     assertThat(users.count()).isZero();
+    assertThat(stores.count()).isEqualTo(before);
   }
 
   @Test
@@ -188,17 +218,10 @@ class RegistrationApiTest {
         post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(json));
   }
 
-  private Store store(String name) {
-    return stores.findAll().stream()
-        .filter(store -> store.getName().equals(name))
-        .findFirst()
-        .orElseThrow();
-  }
-
   private static String inspector(String email) {
     return """
         {"name": "Ada Inspector", "email": "%s", "password": "correct-horse",
-         "role": "inspector", "storeId": null}
+         "role": "inspector"}
         """
         .formatted(email);
   }

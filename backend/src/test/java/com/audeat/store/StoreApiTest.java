@@ -12,7 +12,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** {@code GET /api/stores}, used by registration (AC 12.1). */
+/** {@code GET /api/stores}, the public store list. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")

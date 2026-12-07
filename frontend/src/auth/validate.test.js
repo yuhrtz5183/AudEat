@@ -7,7 +7,8 @@ const SIGNUP = {
   password: 'correct-horse',
   confirm: 'correct-horse',
   role: 'inspector',
-  storeId: '',
+  storeName: '',
+  storeAddress: '',
 }
 
 describe('validateAuth (AC 12.3)', () => {
@@ -15,12 +16,19 @@ describe('validateAuth (AC 12.3)', () => {
     expect(validateAuth('signup', SIGNUP)).toEqual({})
   })
 
-  it('accepts a store owner who selected a store', () => {
-    expect(validateAuth('signup', { ...SIGNUP, role: 'owner', storeId: '2' })).toEqual({})
+  it('accepts a store owner who named a store', () => {
+    expect(
+      validateAuth('signup', {
+        ...SIGNUP,
+        role: 'owner',
+        storeName: 'River Noodle Bar',
+        storeAddress: '12 River Rd',
+      }),
+    ).toEqual({})
   })
 
   it('flags every missing field', () => {
-    const empty = { name: ' ', email: '', password: '', confirm: '', role: '', storeId: '' }
+    const empty = { name: ' ', email: '', password: '', confirm: '', role: '', storeName: '', storeAddress: '' }
     expect(validateAuth('signup', empty)).toEqual({
       name: 'Enter your full name.',
       email: 'Enter your email.',
@@ -41,8 +49,22 @@ describe('validateAuth (AC 12.3)', () => {
     expect(validateAuth('signup', exact).password).toBeUndefined()
   })
 
-  it('requires a store owner to choose a store', () => {
-    expect(validateAuth('signup', { ...SIGNUP, role: 'owner' }).storeId).toBe('Choose your store.')
+  it("requires a store owner to name their store and its address", () => {
+    expect(validateAuth('signup', { ...SIGNUP, role: 'owner' })).toMatchObject({
+      storeName: "Enter your store's name.",
+      storeAddress: "Enter your store's address.",
+    })
+    expect(
+      validateAuth('signup', {
+        ...SIGNUP,
+        role: 'owner',
+        storeName: 'n'.repeat(121),
+        storeAddress: 'a'.repeat(201),
+      }),
+    ).toMatchObject({
+      storeName: 'Use 120 characters or fewer.',
+      storeAddress: 'Use 200 characters or fewer.',
+    })
   })
 
   it('rejects mismatched passwords', () => {

@@ -62,8 +62,8 @@ store id: they always use the signed-in owner's store.
 
 | Method and path | Auth | Purpose | Responses | Status |
 |---|---|---|---|---|
-| `GET /api/stores` | Public | Stores a store owner can register against (US 12) | 200 `[{id, name, address}]` | done |
-| `POST /api/auth/register` | Public | Create an account (US 12) | 201 user; 400 `{errors: {field: message}}`; 409 email taken | done |
+| `GET /api/stores` | Public | Every store, by name | 200 `[{id, name, address}]` | done |
+| `POST /api/auth/register` | Public | Create an account (US 12). An owner sends `storeName` and `storeAddress`, which creates their store | 201 user; 400 `{errors: {field: message}}`; 409 email taken | done |
 | `POST /api/auth/login` | Public | Log in (US 13) | 200 `{token, user}`; 401 `Invalid email or password.` | done |
 | `GET /api/auth/me` | Bearer token | The signed-in user | 200 user; 401 | done |
 | `GET /api/photos/{id}` | Any role | Photo bytes (AC 2.2, 4.2, 5.1) | 200 image with `Cache-Control: private, max-age=86400`; 404 `Photo not found.` (an owner asking for another store's photo, or one from a draft inspection) | done |

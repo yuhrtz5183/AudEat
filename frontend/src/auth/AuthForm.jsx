@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router'
 import { register } from '../api/auth.js'
 import { ApiError } from '../api/client.js'
 import { useAuth } from './AuthContext.jsx'
-import { useStores } from './useStores.js'
 import { focusFirstError, validateAuth } from './validate.js'
 
 const EMPTY = {
@@ -12,7 +11,8 @@ const EMPTY = {
   password: '',
   confirm: '',
   role: '',
-  storeId: '',
+  storeName: '',
+  storeAddress: '',
   remember: false,
 }
 
@@ -124,49 +124,6 @@ function PasswordField({ id, label, value, onChange, error, autoComplete, hint, 
   )
 }
 
-function StoreField({ value, onChange, error, stores }) {
-  const failed = stores.status === 'error'
-  const empty = stores.status === 'ready' && stores.items.length === 0
-  const hint = !error && (failed || empty)
-
-  return (
-    <div className={error ? 'field invalid' : 'field'}>
-      <label htmlFor="storeId">Your store</label>
-      <select
-        id="storeId"
-        name="storeId"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        aria-invalid={error ? 'true' : 'false'}
-        aria-describedby={error ? 'storeId-error' : hint ? 'storeId-hint' : undefined}
-        aria-busy={stores.status === 'loading'}
-      >
-        <option value="">{stores.status === 'loading' ? 'Loading stores…' : 'Select your store'}</option>
-        {stores.items.map((store) => (
-          <option key={store.id} value={store.id}>
-            {store.address ? `${store.name} · ${store.address}` : store.name}
-          </option>
-        ))}
-      </select>
-      {hint ? (
-        <p id="storeId-hint" className="hint">
-          {failed ? (
-            <>
-              Couldn't load stores.{' '}
-              <button type="button" className="text-button" onClick={stores.retry}>
-                Try again
-              </button>
-            </>
-          ) : (
-            'No stores are registered yet.'
-          )}
-        </p>
-      ) : null}
-      {error ? <p id="storeId-error" className="error">{error}</p> : null}
-    </div>
-  )
-}
-
 export default function AuthForm({ mode, notice }) {
   const navigate = useNavigate()
   const { signIn } = useAuth()
@@ -177,7 +134,6 @@ export default function AuthForm({ mode, notice }) {
   const [submitted, setSubmitted] = useState(false)
   const [pending, setPending] = useState(false)
   const [shownMode, setShownMode] = useState(mode)
-  const stores = useStores(mode === 'signup' && values.role === 'owner')
   const copy = COPY[mode]
   const shown = { ...serverErrors, ...errors }
 
@@ -324,11 +280,21 @@ export default function AuthForm({ mode, notice }) {
 
         {mode === 'signup' && values.role === 'owner' ? (
           <div className="reveal">
-            <StoreField
-              value={values.storeId}
-              onChange={(value) => update('storeId', value)}
-              error={shown.storeId}
-              stores={stores}
+            <TextField
+              id="storeName"
+              label="Store name"
+              value={values.storeName}
+              onChange={(value) => update('storeName', value)}
+              error={shown.storeName}
+              autoComplete="organization"
+            />
+            <TextField
+              id="storeAddress"
+              label="Store address"
+              value={values.storeAddress}
+              onChange={(value) => update('storeAddress', value)}
+              error={shown.storeAddress}
+              autoComplete="street-address"
             />
           </div>
         ) : null}

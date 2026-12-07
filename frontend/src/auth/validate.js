@@ -23,8 +23,19 @@ export function validateAuth(mode, values) {
     if (!values.role) {
       errors.role = 'Choose inspector or store owner.'
     }
-    if (values.role === 'owner' && !values.storeId) {
-      errors.storeId = 'Choose your store.'
+    if (values.role === 'owner') {
+      const storeName = values.storeName.trim()
+      const storeAddress = values.storeAddress.trim()
+      if (!storeName) {
+        errors.storeName = "Enter your store's name."
+      } else if (storeName.length > 120) {
+        errors.storeName = 'Use 120 characters or fewer.'
+      }
+      if (!storeAddress) {
+        errors.storeAddress = "Enter your store's address."
+      } else if (storeAddress.length > 200) {
+        errors.storeAddress = 'Use 200 characters or fewer.'
+      }
     }
     if (!values.confirm) {
       errors.confirm = 'Confirm your password.'
@@ -43,13 +54,15 @@ export function focusFirstError(errors) {
       ? 'email'
       : errors.role
         ? 'role-inspector'
-        : errors.storeId
-          ? 'storeId'
-          : errors.password
-            ? 'password'
-            : errors.confirm
-              ? 'confirm'
-              : null
+        : errors.storeName
+          ? 'storeName'
+          : errors.storeAddress
+            ? 'storeAddress'
+            : errors.password
+              ? 'password'
+              : errors.confirm
+                ? 'confirm'
+                : null
 
   if (id) document.getElementById(id)?.focus()
 }

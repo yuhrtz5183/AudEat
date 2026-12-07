@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import javax.crypto.spec.SecretKeySpec;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -52,14 +53,21 @@ class LoginApiTest {
   void registerUsers() throws Exception {
     inspections.deleteAllInBatch();
     users.deleteAll();
-    long harbor =
-        stores.findAll().stream()
-            .filter(store -> store.getName().equals("Harbor Noodle House"))
-            .findFirst()
-            .orElseThrow()
-            .getId();
-    register("Ada Inspector", "ada@example.com", "correct-horse", "inspector", null);
-    register("Sam Owner", "sam@example.com", "tasty-noodles", "owner", harbor);
+    register("Ada Inspector", "ada@example.com", "correct-horse", "inspector", null, null);
+    register(
+        "Sam Owner",
+        "sam@example.com",
+        "tasty-noodles",
+        "owner",
+        "Harbor Noodle House",
+        "88 Wharf Ave");
+  }
+
+  @AfterEach
+  void removeStoresCreatedByRegistration() {
+    inspections.deleteAllInBatch();
+    users.deleteAll();
+    stores.deleteAll(stores.findAll().stream().filter(store -> store.getId() > 3).toList());
   }
 
   @Test
@@ -180,17 +188,23 @@ class LoginApiTest {
     mvc.perform(preflight("https://evil.example")).andExpect(status().isForbidden());
   }
 
-  private void register(String name, String email, String password, String role, Long storeId)
+  private void register(
+      String name, String email, String password, String role, String storeName, String storeAddress)
       throws Exception {
     mvc.perform(
             post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
-                    {"name": "%s", "email": "%s", "password": "%s", "role": "%s", "storeId": %s}
+                    {"name": "%s", "email": "%s", "password": "%s", "role": "%s", "storeName": %s, "storeAddress": %s}
                     """
-                        .formatted(name, email, password, role, storeId)))
+                        .formatted(
+                            name, email, password, role, json(storeName), json(storeAddress))))
         .andExpect(status().isCreated());
+  }
+
+  private static String json(String value) {
+    return value == null ? "null" : "\"" + value + "\"";
   }
 
   private ResultActions login(String email, String password) throws Exception {
