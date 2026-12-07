@@ -379,6 +379,11 @@ export function ticketsWithStatus(db, status) {
   return db.remediationTickets.filter((ticket) => ticket.status === status).toSorted(byDeadline)
 }
 
+/** Past-deadline tickets that are not approved, oldest deadline first (AC 11.1–11.3). */
+export function overdueTickets(db, today) {
+  return db.remediationTickets.filter((ticket) => isOverdue(ticket, today)).toSorted(byDeadline)
+}
+
 function byDeadline(a, b) {
   return a.deadline.localeCompare(b.deadline) || a.id - b.id
 }

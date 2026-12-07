@@ -22,6 +22,7 @@ import {
   submitInspection,
   ticketDetail,
   ticketSummary,
+  overdueTickets,
   ticketsWithStatus,
 } from '../data.js'
 
@@ -189,6 +190,12 @@ export const inspectorRoutes = [
     role: 'inspector',
     handler({ db, today }, _params, _body, query) {
       const status = query.get('status')
+      if (status === 'overdue') {
+        return {
+          status: 200,
+          body: overdueTickets(db, today).map((ticket) => ticketSummary(db, ticket, today)),
+        }
+      }
       if (!TICKET_STATUSES.includes(status)) throw new HttpError(400, { message: 'Unknown ticket status.' })
       return { status: 200, body: ticketsWithStatus(db, status).map((ticket) => ticketSummary(db, ticket, today)) }
     },

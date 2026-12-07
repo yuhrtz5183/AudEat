@@ -5,18 +5,22 @@ import { HomeShell } from '../home/Home.jsx'
 import { TicketDeadline, TicketStatus } from '../owner/TicketStatus.jsx'
 
 function useQueues() {
-  const [state, setState] = useState({ status: 'loading', awaiting: [], followUps: [] })
+  const [state, setState] = useState({ status: 'loading', overdue: [], awaiting: [], followUps: [] })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
-    setState({ status: 'loading', awaiting: [], followUps: [] })
-    Promise.all([fetchTickets('awaiting_review'), fetchTickets('follow_up_scheduled')]).then(
-      ([awaiting, followUps]) => {
-        if (active) setState({ status: 'ready', awaiting, followUps })
+    setState({ status: 'loading', overdue: [], awaiting: [], followUps: [] })
+    Promise.all([
+      fetchTickets('overdue'),
+      fetchTickets('awaiting_review'),
+      fetchTickets('follow_up_scheduled'),
+    ]).then(
+      ([overdue, awaiting, followUps]) => {
+        if (active) setState({ status: 'ready', overdue, awaiting, followUps })
       },
       () => {
-        if (active) setState({ status: 'error', awaiting: [], followUps: [] })
+        if (active) setState({ status: 'error', overdue: [], awaiting: [], followUps: [] })
       },
     )
     return () => {
@@ -34,6 +38,7 @@ function TicketCard({ ticket }) {
         {ticket.issue.requirement}
       </Link>
       <p className="store-address">{ticket.storeName}</p>
+      {ticket.issue.comment ? <p>{ticket.issue.comment}</p> : null}
       <dl className="ticket-facts">
         <div>
           <dt>Status</dt>
@@ -74,9 +79,9 @@ function Queue({ id, title, tickets, empty, label }) {
   )
 }
 
-// Tickets whose evidence is waiting (US 6) and follow-ups already scheduled (AC 6.3, 7.3).
+// Overdue tickets (US 11), evidence waiting for review (US 6), and scheduled follow-ups (AC 7.3).
 export default function ReviewQueue() {
-  const { status, awaiting, followUps, retry } = useQueues()
+  const { status, overdue, awaiting, followUps, retry } = useQueues()
 
   return (
     <HomeShell title="Remediation tickets">
@@ -91,6 +96,13 @@ export default function ReviewQueue() {
       ) : null}
       {status === 'ready' ? (
         <>
+          <Queue
+            id="overdue-tickets"
+            title="Overdue"
+            tickets={overdue}
+            empty="No tickets are overdue."
+            label="Overdue tickets"
+          />
           <Queue
             id="awaiting-review"
             title="Awaiting review"
