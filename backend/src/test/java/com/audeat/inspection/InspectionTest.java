@@ -155,7 +155,7 @@ class InspectionTest {
 
   private static UserAccount inspector(long id, String name) {
     UserAccount inspector =
-        new UserAccount(name, name + "@example.com", "hash", Role.INSPECTOR, null, NOW);
+        UserAccount.of(name, name + "@example.com", "hash", Role.INSPECTOR, null, NOW);
     ReflectionTestUtils.setField(inspector, "id", id);
     return inspector;
   }

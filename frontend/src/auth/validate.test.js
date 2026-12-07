@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { validateAuth } from './validate.js'
 
 const SIGNUP = {
-  name: 'Ada Inspector',
+  firstName: 'Ada',
+  lastName: 'Inspector',
   email: 'ada@example.com',
   password: 'correct-horse',
   confirm: 'correct-horse',
@@ -28,9 +29,19 @@ describe('validateAuth (AC 12.3)', () => {
   })
 
   it('flags every missing field', () => {
-    const empty = { name: ' ', email: '', password: '', confirm: '', role: '', storeName: '', storeAddress: '' }
+    const empty = {
+      firstName: ' ',
+      lastName: ' ',
+      email: '',
+      password: '',
+      confirm: '',
+      role: '',
+      storeName: '',
+      storeAddress: '',
+    }
     expect(validateAuth('signup', empty)).toEqual({
-      name: 'Enter your full name.',
+      firstName: 'Enter your first name.',
+      lastName: 'Enter your last name.',
       email: 'Enter your email.',
       password: 'Enter your password.',
       confirm: 'Confirm your password.',
@@ -40,6 +51,15 @@ describe('validateAuth (AC 12.3)', () => {
 
   it('rejects a badly formatted email', () => {
     expect(validateAuth('signup', { ...SIGNUP, email: 'ada@example' }).email).toBe('Enter a valid email address.')
+  })
+
+  it('rejects a first or last name longer than 50 characters', () => {
+    expect(validateAuth('signup', { ...SIGNUP, firstName: 'A'.repeat(51) }).firstName).toBe(
+      'Use 50 characters or fewer.',
+    )
+    expect(validateAuth('signup', { ...SIGNUP, lastName: 'B'.repeat(51) }).lastName).toBe(
+      'Use 50 characters or fewer.',
+    )
   })
 
   it('rejects a password under 8 characters and accepts exactly 8', () => {

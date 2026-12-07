@@ -2,8 +2,17 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { renderApp, requestsTo, stubApi } from '../test/renderApp.jsx'
 
-const INSPECTOR = { name: 'Ada Inspector', email: 'ada@example.com', password: 'correct-horse', role: 'inspector' }
+const INSPECTOR = {
+  firstName: 'Ada',
+  lastName: 'Inspector',
+  name: 'Ada Inspector',
+  email: 'ada@example.com',
+  password: 'correct-horse',
+  role: 'inspector',
+}
 const OWNER = {
+  firstName: 'Sam',
+  lastName: 'Owner',
   name: 'Sam Owner',
   email: 'sam@example.com',
   password: 'tasty-noodles',

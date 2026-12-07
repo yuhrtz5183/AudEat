@@ -23,8 +23,11 @@ public class UserAccount {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
-  @Column(nullable = false)
-  private String name;
+  @Column(name = "first_name", nullable = false, length = 50)
+  private String firstName;
+
+  @Column(name = "last_name", nullable = false, length = 50)
+  private String lastName;
 
   @Column(nullable = false, unique = true)
   private String email;
@@ -47,8 +50,15 @@ public class UserAccount {
   protected UserAccount() {}
 
   public UserAccount(
-      String name, String email, String passwordHash, Role role, Store store, Instant createdAt) {
-    this.name = name;
+      String firstName,
+      String lastName,
+      String email,
+      String passwordHash,
+      Role role,
+      Store store,
+      Instant createdAt) {
+    this.firstName = firstName;
+    this.lastName = lastName;
     this.email = email;
     this.passwordHash = passwordHash;
     this.role = role;
@@ -56,12 +66,34 @@ public class UserAccount {
     this.createdAt = createdAt;
   }
 
+  /** A demo or test account still named as "First Last". A single word is the first name. */
+  public static UserAccount of(
+      String fullName, String email, String passwordHash, Role role, Store store, Instant createdAt) {
+    String trimmed = fullName.trim();
+    int space = trimmed.indexOf(' ');
+    String firstName = space < 0 ? trimmed : trimmed.substring(0, space);
+    String lastName = space < 0 ? "" : trimmed.substring(space + 1).trim();
+    return new UserAccount(firstName, lastName, email, passwordHash, role, store, createdAt);
+  }
+
   public Long getId() {
     return id;
   }
 
+  public String getFirstName() {
+    return firstName;
+  }
+
+  public String getLastName() {
+    return lastName;
+  }
+
+  /** The name shown on inspections and the signed-in header. */
   public String getName() {
-    return name;
+    if (lastName == null || lastName.isBlank()) {
+      return firstName;
+    }
+    return firstName + " " + lastName;
   }
 
   public String getEmail() {

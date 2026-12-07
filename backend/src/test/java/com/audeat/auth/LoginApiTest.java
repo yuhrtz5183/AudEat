@@ -196,15 +196,31 @@ class LoginApiTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
-                    {"name": "%s", "email": "%s", "password": "%s", "role": "%s", "storeName": %s, "storeAddress": %s}
+                    {"firstName": "%s", "lastName": "%s", "email": "%s", "password": "%s", "role": "%s", "storeName": %s, "storeAddress": %s}
                     """
                         .formatted(
-                            name, email, password, role, json(storeName), json(storeAddress))))
+                            firstName(name),
+                            lastName(name),
+                            email,
+                            password,
+                            role,
+                            json(storeName),
+                            json(storeAddress))))
         .andExpect(status().isCreated());
   }
 
   private static String json(String value) {
     return value == null ? "null" : "\"" + value + "\"";
+  }
+
+  private static String firstName(String name) {
+    int space = name.indexOf(' ');
+    return space < 0 ? name : name.substring(0, space);
+  }
+
+  private static String lastName(String name) {
+    int space = name.indexOf(' ');
+    return space < 0 ? "" : name.substring(space + 1);
   }
 
   private ResultActions login(String email, String password) throws Exception {

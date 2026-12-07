@@ -10,9 +10,12 @@ import jakarta.validation.constraints.Size;
  * next to the field (AC 12.3). A store owner's new store is checked in {@link AuthService}.
  */
 public record RegisterRequest(
-    @NotBlank(message = "Enter your full name.")
-        @Size(max = 100, message = "Use 100 characters or fewer.")
-        String name,
+    @NotBlank(message = "Enter your first name.")
+        @Size(max = 50, message = "Use 50 characters or fewer.")
+        String firstName,
+    @NotBlank(message = "Enter your last name.")
+        @Size(max = 50, message = "Use 50 characters or fewer.")
+        String lastName,
     @NotBlank(message = "Enter your email.")
         @Pattern(regexp = AuthService.EMAIL_PATTERN, message = "Enter a valid email address.")
         @Size(max = 254, message = "Use 254 characters or fewer.")

@@ -81,7 +81,8 @@ public class AuthService {
     Store store = role == Role.OWNER ? new Store(storeName, storeAddress) : null;
     UserAccount user =
         new UserAccount(
-            request.name().trim(),
+            request.firstName().trim(),
+            request.lastName().trim(),
             email,
             passwordEncoder.encode(request.password()),
             role,

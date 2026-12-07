@@ -27,7 +27,12 @@ export function createMockBackend({ stores = SEED_STORES, today } = {}) {
     const errors = {}
     const storeName = typeof body.storeName === 'string' ? body.storeName.trim() : ''
     const storeAddress = typeof body.storeAddress === 'string' ? body.storeAddress.trim() : ''
-    if (!body.name?.trim()) errors.name = 'Name is required.'
+    const firstName = typeof body.firstName === 'string' ? body.firstName.trim() : ''
+    const lastName = typeof body.lastName === 'string' ? body.lastName.trim() : ''
+    if (!firstName) errors.firstName = 'Enter your first name.'
+    else if (firstName.length > 50) errors.firstName = 'Use 50 characters or fewer.'
+    if (!lastName) errors.lastName = 'Enter your last name.'
+    else if (lastName.length > 50) errors.lastName = 'Use 50 characters or fewer.'
     if (!EMAIL.test(body.email ?? '')) errors.email = 'Email is invalid.'
     if ((body.password ?? '').length < 8) errors.password = 'Password must be at least 8 characters.'
     if (!ROLES.includes(body.role)) errors.role = 'Role is required.'
@@ -43,7 +48,9 @@ export function createMockBackend({ stores = SEED_STORES, today } = {}) {
 
     const store = body.role === 'owner' ? db.insert('stores', { name: storeName, address: storeAddress }) : null
     const user = db.insert('users', {
-      name: body.name.trim(),
+      firstName,
+      lastName,
+      name: `${firstName} ${lastName}`,
       email: body.email,
       role: body.role,
       storeId: store?.id ?? null,

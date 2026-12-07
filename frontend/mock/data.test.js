@@ -304,7 +304,8 @@ describe('history (AC 8.1, 9.1)', () => {
   it("I2: hides another inspector's regular draft", () => {
     const { backend, get } = setup()
     backend.handle('POST', '/api/auth/register', {
-      name: 'Ada Inspector',
+      firstName: 'Ada',
+      lastName: 'Inspector',
       email: 'ada@example.com',
       password: 'correct-horse',
       role: 'inspector',

@@ -6,7 +6,8 @@ import { useAuth } from './AuthContext.jsx'
 import { focusFirstError, validateAuth } from './validate.js'
 
 const EMPTY = {
-  name: '',
+  firstName: '',
+  lastName: '',
   email: '',
   password: '',
   confirm: '',
@@ -217,14 +218,24 @@ export default function AuthForm({ mode, notice }) {
 
       <form onSubmit={onSubmit} noValidate>
         {mode === 'signup' ? (
-          <TextField
-            id="name"
-            label="Full name"
-            value={values.name}
-            onChange={(value) => update('name', value)}
-            error={shown.name}
-            autoComplete="name"
-          />
+          <div className="name-row">
+            <TextField
+              id="firstName"
+              label="First name"
+              value={values.firstName}
+              onChange={(value) => update('firstName', value)}
+              error={shown.firstName}
+              autoComplete="given-name"
+            />
+            <TextField
+              id="lastName"
+              label="Last name"
+              value={values.lastName}
+              onChange={(value) => update('lastName', value)}
+              error={shown.lastName}
+              autoComplete="family-name"
+            />
+          </div>
         ) : null}
 
         <TextField

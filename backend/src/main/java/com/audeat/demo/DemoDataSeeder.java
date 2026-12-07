@@ -189,7 +189,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 
   private UserAccount user(String name, String email, Role role, Store store) {
     return users.save(
-        new UserAccount(name, email, passwordEncoder.encode(PASSWORD), role, store, at(-90)));
+        UserAccount.of(name, email, passwordEncoder.encode(PASSWORD), role, store, at(-90)));
   }
 
   /** A submitted regular inspection; {@code flagged} maps checklist numbers to the comment. */
