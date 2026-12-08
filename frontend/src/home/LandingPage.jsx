@@ -247,39 +247,13 @@ export default function LandingPage() {
 
         <section className="landing-cta-band">
           <div className="landing-container landing-cta-inner">
-            <div>
-              <h2>Ready to enter your AudEat workspace?</h2>
-              <p>
-                Sign in with an existing account or create a new inspector or store owner profile in
-                under a minute.
-              </p>
-            </div>
-            <div className="landing-cta-buttons">
-              <Link className="action-link cta-light" to="/login">
-                Sign in
-              </Link>
-              <Link className="action-link cta-outline-light" to="/register">
-                Create account
-              </Link>
-            </div>
+            <h2>Ready to enter your AudEat workspace?</h2>
+            <Link className="action-link cta-light" to="/login">
+              Let&apos;s go →
+            </Link>
           </div>
         </section>
       </main>
-
-      <footer className="landing-footer">
-        <div className="landing-container landing-footer-inner">
-          <div className="footer-brand">
-            <span className="brand">AudEat</span>
-            <p className="footer-copy">
-              The food and beverage inspection record for inspectors and store owners.
-            </p>
-          </div>
-          <div className="footer-links">
-            <Link to="/login">Sign in</Link>
-            <Link to="/register">Create account</Link>
-          </div>
-        </div>
-      </footer>
     </div>
   )
 }

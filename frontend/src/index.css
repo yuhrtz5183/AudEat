@@ -1880,7 +1880,7 @@ select {
 .landing-cta-band {
   background: var(--forest);
   color: var(--paper);
-  padding: 52px 0;
+  padding: 20px 0;
 }
 
 .landing-cta-inner {
@@ -1891,16 +1891,8 @@ select {
   flex-wrap: wrap;
 }
 
-.landing-cta-inner p {
+.landing-cta-inner h2 {
   margin: 0;
-  color: rgba(246, 241, 232, 0.84);
-  max-width: 56ch;
-}
-
-.landing-cta-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
 }
 
 .cta-light {
@@ -1913,53 +1905,9 @@ select {
   background: #fff;
 }
 
-.cta-outline-light {
-  background: transparent;
-  border-color: rgba(246, 241, 232, 0.55);
-  color: var(--paper);
-}
-
-.cta-outline-light:hover {
-  background: rgba(246, 241, 232, 0.12);
-}
-
-.landing-footer {
-  margin-top: auto;
-  border-top: 1px solid var(--line);
-  background: var(--paper);
-  padding: 28px 0;
-}
-
-.landing-footer-inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.footer-copy {
-  margin: 4px 0 0;
-  color: var(--ink-soft);
-  font-size: 0.9rem;
-}
-
-.footer-links {
-  display: flex;
-  gap: 20px;
-}
-
-.footer-links a {
-  color: var(--forest);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 .brand-link:focus-visible,
 .landing-links a:focus-visible,
-.preview-tab:focus-visible,
-.footer-links a:focus-visible {
+.preview-tab:focus-visible {
   outline: 2px solid var(--moss);
   outline-offset: 2px;
 }
