@@ -13,7 +13,7 @@ async function openMyTicket(page, requirement) {
   await page.getByLabel('Password', { exact: true }).fill(BLUE_PLATE_OWNER.password)
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page).toHaveURL(/\/my-store$/)
-  await page.getByRole('link', { name: 'My remediation tickets' }).click()
+  await page.getByRole('link', { name: 'View remediation tickets' }).click()
   await page.getByRole('link', { name: requirement }).click()
   await expect(page).toHaveURL(/\/my-store\/tickets\/\d+$/)
   await expect(page.getByRole('region', { name: 'Flagged issue' }).getByText(requirement)).toBeVisible()

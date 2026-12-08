@@ -144,7 +144,7 @@ test('AC 13.5: the login page warns while Caps Lock is on', async ({ page }) => 
 })
 
 test('AC 13.3: protected pages redirect to login when not logged in', async ({ page }) => {
-  for (const path of ['/stores', '/my-store', '/inspections/42']) {
+  for (const path of ['/stores', '/my-store', '/inspections/42', '/no-such-page']) {
     await page.goto(path)
     await expect(page).toHaveURL(/\/login$/)
     await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible()

@@ -160,7 +160,7 @@ describe('US 13 Log in', () => {
     expect(screen.queryByText('Caps Lock is on')).not.toBeInTheDocument()
   })
 
-  it.each(['/stores', '/my-store', '/inspections/42'])('AC 13.3: redirects %s to login when not logged in', (path) => {
+  it.each(['/stores', '/my-store', '/inspections/42', '/no-such-page'])('AC 13.3: redirects %s to login when not logged in', (path) => {
     stubApi()
     renderApp(path)
 

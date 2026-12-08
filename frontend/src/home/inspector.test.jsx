@@ -38,10 +38,9 @@ describe('inspector store selection (US 14)', () => {
   it('AC 14.2: filters stores by a case-insensitive partial name', async () => {
     signInInspector()
     const { user } = renderApp('/stores')
-    const list = await screen.findByRole('list', { name: 'Stores' })
+    await user.type(await screen.findByRole('searchbox', { name: 'Search stores by name' }), 'bAkEr')
 
-    await user.type(screen.getByRole('searchbox', { name: 'Search stores by name' }), 'bAkEr')
-
+    const list = screen.getByRole('list', { name: 'Stores' })
     expect(within(list).getAllByRole('link').map((link) => link.textContent)).toEqual([
       'Corner Bakery Co.1500 Grand Blvd',
     ])
@@ -75,7 +74,7 @@ describe('inspector store selection (US 14)', () => {
     await user.click(screen.getByRole('link', { name: 'Back to store' }))
     await user.click(screen.getByRole('link', { name: 'View inspection history' }))
     expect(screen.getByTestId('location')).toHaveTextContent('/stores/2/inspections')
-    expect(screen.getByRole('heading', { name: 'Inspection history' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Inspection History' })).toBeInTheDocument()
     expect(await screen.findByText('No inspections recorded for this store')).toBeInTheDocument()
   })
 
@@ -93,15 +92,38 @@ describe('inspector store selection (US 14)', () => {
   it('filters stores by address and clears the search', async () => {
     signInInspector()
     const { user } = renderApp('/stores')
-    const list = await screen.findByRole('list', { name: 'Stores' })
+    const links = () => within(screen.getByRole('list', { name: 'Stores' })).getAllByRole('link')
 
-    await user.type(screen.getByRole('searchbox', { name: 'Search stores by name' }), 'wharf')
-    expect(within(list).getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Harbor Noodle House88 Wharf Ave',
-    ])
+    await user.type(await screen.findByRole('searchbox', { name: 'Search stores by name' }), 'wharf')
+    expect(links().map((link) => link.textContent)).toEqual(['Harbor Noodle House88 Wharf Ave'])
 
     await user.click(screen.getByRole('button', { name: 'Clear' }))
-    expect(within(list).getAllByRole('link')).toHaveLength(3)
+    expect(links()).toHaveLength(3)
+  })
+
+  it.each([
+    ['/stores/1', 'Blue Plate Diner', ['1 overdue', '2 open', '1 awaiting review', '1 follow-up']],
+    ['/stores/3', 'Corner Bakery Co.', ['1 open']],
+  ])('counts every unresolved ticket on the page of %s', async (path, name, counts) => {
+    stubApi()
+    signInAs('inspector')
+    renderApp(path)
+
+    expect(await screen.findByRole('heading', { name })).toBeInTheDocument()
+    const card = (await screen.findByText('Active tickets')).parentElement
+    expect(within(card).getAllByRole('link').map((link) => link.textContent)).toEqual(counts)
+  })
+
+  it('does not say "No active tickets" when the tickets fail to load', async () => {
+    stubApi({
+      override: (method, path) => (path === '/api/tickets' ? new Response('', { status: 500 }) : null),
+    })
+    signInAs('inspector')
+    renderApp('/stores/1')
+
+    expect(await screen.findByRole('link', { name: 'Start an inspection' })).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByText('No active tickets')).not.toBeInTheDocument()
   })
 
   it('opens a store remediation tickets view pre-filtered from StoreDetails', async () => {

@@ -7,7 +7,7 @@ describe('Main landing page', () => {
     stubApi()
     const { user } = renderApp('/')
 
-    expect(screen.getByTestId('location')).toHaveTextContent('/')
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/)
     expect(screen.getByRole('heading', { level: 1, name: /clear inspections/i })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Inspection & Review Queue' })).toBeInTheDocument()
 
@@ -24,7 +24,7 @@ describe('Main landing page', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: 'Back to home' }))
-    expect(screen.getByTestId('location')).toHaveTextContent('/')
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/)
   })
 
   it('preselects the chosen role when entering registration from a role card', async () => {

@@ -17,7 +17,7 @@ async function openMyTickets(page) {
   await page.getByLabel('Password', { exact: true }).fill(BLUE_PLATE_OWNER.password)
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page).toHaveURL(/\/my-store$/)
-  await page.getByRole('link', { name: 'My remediation tickets' }).click()
+  await page.getByRole('link', { name: 'View remediation tickets' }).click()
   await expect(page.getByRole('heading', { name: 'Remediation tickets' })).toBeVisible()
 }
 
@@ -34,6 +34,7 @@ test('AC 4.1 + 10.1 + 10.2: an owner sees their tickets, overdue and nearest dea
     COOLER,
     PAPER_TOWELS,
     LABELS,
+    'Resubmit evidence →', // On the rejected ticket only.
     CUTTING_BOARDS,
     RAW_MEAT,
     PESTS,
@@ -83,4 +84,13 @@ test("AC 4.2: an owner opens a ticket and sees the issue, the inspector's commen
   await expect(remediation.getByText('Open', { exact: true })).toBeVisible()
   await expect(remediation.getByText('2 days overdue')).toBeVisible()
   await expect(remediation.getByText('Repair the cooler and log temperatures twice daily.')).toBeVisible()
+})
+
+test('AC 5.1: "Resubmit evidence" opens the rejected ticket at its evidence form', async ({ page }) => {
+  await openMyTickets(page)
+
+  await ticket(page, LABELS).getByRole('link', { name: 'Resubmit evidence' }).click()
+  await expect(page).toHaveURL(/\/my-store\/tickets\/\d+#evidence-form-heading$/)
+  await expect(page.getByRole('region', { name: 'Flagged issue' }).getByText(LABELS)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Send evidence of the fix' })).toBeFocused()
 })

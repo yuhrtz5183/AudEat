@@ -24,14 +24,23 @@ function summary(fields) {
   }
 }
 
-/** Each listed inspection as [date, violations], in page order. */
+const INSPECTED_BY = 'Inspected by Ivy Inspector · '
+
+/** Each listed inspection as [date, violations, outcome], in page order. */
 function rows() {
   return within(screen.getByRole('list', { name: 'Inspections' }))
     .getAllByRole('listitem')
-    .map((item) => [
-      item.querySelector('time').textContent,
-      item.querySelector('.badge-compliant, .badge-flagged').textContent,
-    ])
+    .map((item) => {
+      const details = within(item).getByText(/^Inspected by /).textContent
+      expect(details.startsWith(INSPECTED_BY)).toBe(true)
+      // The whole row is one link, so its name must hold what the row shows.
+      expect(within(item).getByRole('link', { name: (name) => name.endsWith(details) })).toBeInTheDocument()
+      return [
+        item.querySelector('time').textContent,
+        details.slice(INSPECTED_BY.length),
+        within(item).getByText(/^(Passed|Needs attention|Issue fixed|Issue still flagged)$/).textContent,
+      ]
+    })
 }
 
 async function openHistory(who = 'owner') {
@@ -46,9 +55,9 @@ describe("a store owner sees their store's inspection history (US 9)", () => {
     await openHistory()
 
     expect(rows()).toEqual([
-      ['Oct 25, 2026', '6 violations'],
-      ['Oct 5, 2026', 'No violations'],
-      ['Sep 5, 2026', '1 violation'],
+      ['Oct 25, 2026', '6 violations', 'Needs attention'],
+      ['Oct 5, 2026', 'No violations', 'Passed'],
+      ['Sep 5, 2026', '1 violation', 'Needs attention'],
     ])
     // Corner Bakery's inspections (Oct 30, Sep 25) are not shown, and no store id is sent.
     expect(screen.queryByText('Oct 30, 2026')).not.toBeInTheDocument()
@@ -67,13 +76,13 @@ describe("a store owner sees their store's inspection history (US 9)", () => {
     await openHistory('otherOwner')
 
     expect(rows()).toEqual([
-      ['Oct 30, 2026', '1 violation'],
-      ['Oct 5, 2026', 'No violations'],
-      ['Sep 25, 2026', '1 violation'],
+      ['Oct 30, 2026', '1 violation', 'Needs attention'],
+      ['Oct 5, 2026', 'No violations', 'Issue fixed'],
+      ['Sep 25, 2026', '1 violation', 'Needs attention'],
     ])
     const followUp = screen.getAllByRole('listitem')[1]
-    expect(within(followUp).getByText('Follow-up inspection')).toBeInTheDocument()
-    expect(screen.getAllByText('Follow-up inspection')).toHaveLength(1)
+    expect(within(followUp).getByText('Follow-up')).toBeInTheDocument()
+    expect(screen.getAllByText('Follow-up')).toHaveLength(1)
     expect(screen.queryByText('Oct 25, 2026')).not.toBeInTheDocument()
     expect(screen.queryByText('No inspections recorded for this store')).not.toBeInTheDocument()
   })
@@ -88,9 +97,25 @@ describe("a store owner sees their store's inspection history (US 9)", () => {
     await openHistory()
 
     expect(rows()).toEqual([
-      ['Sep 1, 2026', '2 violations'],
-      ['Oct 1, 2026', '1 violation'],
+      ['Sep 1, 2026', '2 violations', 'Needs attention'],
+      ['Oct 1, 2026', '1 violation', 'Needs attention'],
     ])
+  })
+
+  it('AC 9.1: says whether a follow-up found the issue fixed', async () => {
+    stubHistory(() =>
+      Response.json([
+        summary({ id: 4, inspectionDate: '2026-10-04', followUp: true, violationCount: 1 }),
+        summary({ id: 3, inspectionDate: '2026-10-03', followUp: true }),
+      ]),
+    )
+    await openHistory()
+
+    expect(rows()).toEqual([
+      ['Oct 4, 2026', '1 violation', 'Issue still flagged'],
+      ['Oct 3, 2026', 'No violations', 'Issue fixed'],
+    ])
+    expect(screen.getAllByText('Follow-up')).toHaveLength(2)
   })
 
   it('AC 9.1: says when the store has no recorded inspections', async () => {
@@ -111,7 +136,8 @@ describe("a store owner sees their store's inspection history (US 9)", () => {
 
     expect(screen.getByText('Loading your inspection history…')).toBeInTheDocument()
     finish(Response.json([summary({ violationCount: 3 })]))
-    expect(await screen.findByText('3 violations')).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: 'Inspections' })).toBeInTheDocument()
+    expect(rows()).toEqual([['Oct 1, 2026', '3 violations', 'Needs attention']])
     expect(screen.queryByText('Loading your inspection history…')).not.toBeInTheDocument()
   })
 
@@ -135,7 +161,9 @@ describe("a store owner sees their store's inspection history (US 9)", () => {
     signInAs('owner')
     const { user } = renderApp('/my-store')
 
-    await user.click(await screen.findByRole('link', { name: 'Inspection History' }))
+    // The page's own link; the navigation bar has one too.
+    const page = screen.getByRole('main')
+    await user.click(await within(page).findByRole('link', { name: 'History' }))
 
     expect(await screen.findByRole('list', { name: 'Inspections' })).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent('/my-store/inspections')

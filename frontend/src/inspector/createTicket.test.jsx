@@ -27,7 +27,7 @@ describe('US 3 Create a remediation ticket', () => {
       'Ticket created. The store owner can see it.',
     )
     const saved = issue.closest('li')
-    expect(await within(saved).findByText('Deadline')).toBeInTheDocument()
+    expect(await within(saved).findByText('Jun 1, 2099')).toBeInTheDocument()
     expect(saved).toHaveTextContent(REMEDIATION)
     expect(within(saved).queryByRole('button', { name: 'Create ticket' })).not.toBeInTheDocument()
   })
@@ -75,6 +75,31 @@ describe('US 3 Create a remediation ticket', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Ticket created.')
   })
 
+  it('AC 3.1: "Needs ticket" counts and shows only the flagged issues without a ticket', async () => {
+    const { user } = openSixViolationInspection()
+
+    await user.click(await screen.findByRole('link', { name: /6 violations/ }))
+    const filters = await screen.findByRole('group', { name: 'Filter checklist' })
+    expect(within(filters).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'All (8)',
+      'Flagged (6)',
+      'Needs ticket (1)',
+    ])
+    await user.click(within(filters).getByRole('button', { name: 'Needs ticket (1)' }))
+
+    const card = within(screen.getByRole('list', { name: 'Checklist' })).getByRole('listitem')
+    expect(card).toHaveTextContent('Food handlers wear clean clothing and hair restraints.')
+
+    // With its last ticket created the filter is gone, so the whole checklist is back.
+    await user.type(within(card).getByLabelText('Required remediation'), REMEDIATION)
+    await user.type(within(card).getByLabelText('Deadline'), '2099-06-01')
+    await user.click(within(card).getByRole('button', { name: 'Create ticket' }))
+    expect(await screen.findByText('Jun 1, 2099')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'All (8)', pressed: true })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Needs ticket/ })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Checklist' })).getAllByText(/^(Compliant|Flagged)$/)).toHaveLength(8)
+  })
+
   it('AC 3.1: shows the new ticket on a draft that was opened by its address and just submitted', async () => {
     const { backend } = stubApi()
     signInAs('inspector')
@@ -92,7 +117,7 @@ describe('US 3 Create a remediation ticket', () => {
     await user.type(screen.getByLabelText('Deadline'), '2099-06-01')
     await user.click(screen.getByRole('button', { name: 'Create ticket' }))
 
-    expect(await screen.findByText(/Ticket due/)).toBeInTheDocument()
+    expect(await screen.findByText('Jun 1, 2099')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Creat/ })).not.toBeInTheDocument()
   })
 })

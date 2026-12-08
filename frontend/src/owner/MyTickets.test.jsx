@@ -50,7 +50,12 @@ function ticketItem(requirement) {
   return screen.getByRole('link', { name: requirement }).closest('li')
 }
 
-/** The value next to a term of a details list, e.g. fact(item, 'Status'). */
+/** The status shown next to the issue link that heads a ticket's list item. */
+function statusOf(item) {
+  return within(item).getAllByRole('link')[0].nextElementSibling
+}
+
+/** The value next to a term of a details list, e.g. fact(item, 'Deadline'). */
 function fact(container, term) {
   return within(container).getByText(term, { selector: 'dt' }).nextElementSibling
 }
@@ -150,10 +155,10 @@ describe("a store owner sees their store's remediation tickets (US 4, 10)", () =
     const first = within(firstItem)
     expect(first.getByRole('link', { name: COOLER })).toBeInTheDocument()
     // "Overdue" is shown as the status, next to the current status.
-    expect(fact(firstItem, 'Status')).toHaveTextContent(/^Overdue · Open$/)
+    expect(statusOf(firstItem)).toHaveTextContent(/^Overdue · Open$/)
     expect(fact(firstItem, 'Deadline')).toHaveTextContent('2 days overdue')
     expect(screen.getAllByText('Overdue')).toHaveLength(1)
-    expect(fact(ticketItem(PAPER_TOWELS), 'Status')).toHaveTextContent(/^Open$/)
+    expect(statusOf(ticketItem(PAPER_TOWELS))).toHaveTextContent(/^Open$/)
   })
 
   it('AC 10.2: shows overdue exactly as the API reports it (no date math in the browser)', async () => {
@@ -185,11 +190,11 @@ describe("a store owner sees their store's remediation tickets (US 4, 10)", () =
 
     expect(issueOrder()).toEqual(['Deadline already passed', 'Deadline far ahead'])
     const notOverdue = ticketItem('Deadline already passed')
-    expect(fact(notOverdue, 'Status')).toHaveTextContent(/^Open$/)
+    expect(statusOf(notOverdue)).toHaveTextContent(/^Open$/)
     expect(fact(notOverdue, 'Deadline')).toHaveTextContent('Due today')
     expect(within(notOverdue).queryByText(/overdue/i)).not.toBeInTheDocument()
     const overdue = ticketItem('Deadline far ahead')
-    expect(fact(overdue, 'Status')).toHaveTextContent(/^Overdue · Rejected$/)
+    expect(statusOf(overdue)).toHaveTextContent(/^Overdue · Rejected$/)
     expect(fact(overdue, 'Deadline')).toHaveTextContent('1 day overdue')
   })
 
@@ -229,8 +234,32 @@ describe("a store owner sees their store's remediation tickets (US 4, 10)", () =
     await openMyTickets()
 
     const item = ticketItem('An issue')
-    expect(fact(item, 'Status')).toHaveTextContent(/^Overdue · Awaiting review$/)
+    expect(statusOf(item)).toHaveTextContent(/^Overdue · Awaiting review$/)
     expect(fact(item, 'Deadline')).toHaveTextContent('1 day overdue')
+  })
+
+  it('AC 4.1 + 6.2: the tabs and the ?filter= links show only the matching tickets', async () => {
+    stubApi({ today: TODAY })
+    signInAs('owner')
+    const { user } = renderApp('/my-store/tickets?filter=needs-action')
+
+    expect(await screen.findByRole('tab', { name: 'Further action (1)', selected: true })).toBeInTheDocument()
+    expect(issueOrder()).toEqual([LABELS])
+
+    await user.click(screen.getByRole('tab', { name: 'Open (5)' }))
+    expect(issueOrder()).toEqual([COOLER, PAPER_TOWELS, LABELS, CUTTING_BOARDS, RAW_MEAT])
+    await user.click(screen.getByRole('tab', { name: 'Resolved (1)' }))
+    expect(issueOrder()).toEqual([PESTS])
+    await user.click(screen.getByRole('tab', { name: 'All (6)' }))
+    expect(issueOrder()).toEqual([COOLER, PAPER_TOWELS, LABELS, CUTTING_BOARDS, RAW_MEAT, PESTS])
+  })
+
+  it('says when the Resolved tab has no tickets', async () => {
+    stubTickets(() => Response.json([ticket({})]))
+    signInAs('owner')
+    renderApp('/my-store/tickets?filter=resolved')
+
+    expect(await screen.findByText('No resolved tickets.')).toBeInTheDocument()
   })
 
   it('AC 4.1: says when the store has no remediation tickets', async () => {
@@ -250,7 +279,7 @@ describe("a store owner sees their store's remediation tickets (US 4, 10)", () =
     signInAs('owner')
     renderApp('/my-store/tickets')
 
-    expect(await screen.findByText('No open remediation tickets')).toBeInTheDocument()
+    expect(await screen.findByText('No open remediation tickets.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'An issue' })).toBeInTheDocument()
   })
 

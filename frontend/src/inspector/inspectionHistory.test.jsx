@@ -59,6 +59,7 @@ describe('US 8 Inspector views a store inspection history', () => {
     // Shows remediation ticket with current status (e.g. Open)
     expect(within(cooler).getByText('Open')).toBeInTheDocument()
     expect(within(cooler).getByText('Deadline')).toBeInTheDocument()
+    expect(within(cooler).getByText('Nov 2, 2026')).toBeInTheDocument()
 
     // Compliant issue
     const garbage = screen.getByText(/Garbage is kept in covered bins/).closest('li')

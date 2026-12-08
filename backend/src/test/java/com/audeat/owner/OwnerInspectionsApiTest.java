@@ -2,6 +2,7 @@ package com.audeat.owner;
 
 import static com.audeat.TestData.result;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -12,12 +13,16 @@ import com.audeat.checklist.ChecklistRequirementRepository;
 import com.audeat.inspection.Inspection;
 import com.audeat.inspection.InspectionRepository;
 import com.audeat.inspection.InspectionResult;
+import com.audeat.photo.Photo;
+import com.audeat.photo.PhotoRepository;
+import com.audeat.remediation.RemediationTicket;
 import com.audeat.remediation.TicketStatus;
 import com.audeat.store.Store;
 import com.audeat.user.UserAccount;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,18 +36,26 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** The owner's inspection history: {@code /api/my-store/inspections} (US 9). */
+/**
+ * The owner's inspection history, {@code /api/my-store/inspections}, and one inspection of it,
+ * {@code /api/my-store/inspections/{id}} (US 9).
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class OwnerInspectionsApiTest {
 
   private static final String NOT_AUTHORIZED = "You are not authorized to view this page.";
+  private static final String INSPECTION_NOT_FOUND = "Inspection not found.";
+
+  /** "RIFF", a size, "WEBP": enough for the type check. */
+  private static final byte[] WEBP = {'R', 'I', 'F', 'F', 4, 0, 0, 0, 'W', 'E', 'B', 'P'};
 
   @Autowired private MockMvc mvc;
   @Autowired private TestData testData;
   @Autowired private InspectionRepository inspections;
   @Autowired private ChecklistRequirementRepository requirements;
+  @Autowired private PhotoRepository photos;
   @Autowired private TransactionTemplate transaction;
   @Autowired private Clock clock;
 
@@ -175,6 +188,143 @@ class OwnerInspectionsApiTest {
         .andExpect(jsonPath("$.message").value("Authentication required."));
   }
 
+  @Test
+  @DisplayName(
+      "an owner opens a submitted inspection of their store: every checklist line in order, with"
+          + " its comment, photos and ticket")
+  void ownerSeesOwnInspection() throws Exception {
+    Inspection inspection = submitted(bluePlate, today.minusDays(10), 1, 4);
+    InspectionResult cooler = result(inspection, 1);
+    long photo = issuePhoto(cooler);
+    RemediationTicket ticket = testData.ticket(cooler, TicketStatus.OPEN, today.minusDays(2));
+
+    myInspection(owner, inspection.getId())
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(10))
+        .andExpect(jsonPath("$.id").value(inspection.getId()))
+        .andExpect(jsonPath("$.storeId").value(bluePlate.getId()))
+        .andExpect(jsonPath("$.storeName").value("Blue Plate Diner"))
+        .andExpect(jsonPath("$.inspectorName").value(inspector.getName()))
+        .andExpect(jsonPath("$.inspectionDate").value(today.minusDays(10).toString()))
+        .andExpect(jsonPath("$.status").value("submitted"))
+        .andExpect(jsonPath("$.followUpOfTicketId").value(nullValue()))
+        .andExpect(jsonPath("$.violationCount").value(2))
+        .andExpect(
+            jsonPath("$.results[*].id")
+                .value(
+                    contains(
+                        inspection.getResults().stream()
+                            .map(line -> line.getId().intValue())
+                            .toArray())))
+        .andExpect(
+            jsonPath("$.results[*].compliant")
+                .value(contains(false, true, true, false, true, true, true, true)))
+        .andExpect(
+            jsonPath("$.results[0].requirement").value(cooler.getRequirement().getDescription()))
+        .andExpect(jsonPath("$.results[0].comment").value("Flagged requirement 1."))
+        .andExpect(jsonPath("$.results[0].photoIds").value(contains((int) photo)))
+        .andExpect(jsonPath("$.results[0].resolved").value(false))
+        .andExpect(jsonPath("$.results[0].ticket.id").value(ticket.getId()))
+        .andExpect(jsonPath("$.results[0].ticket.status").value("open"))
+        .andExpect(jsonPath("$.results[0].ticket.daysOverdue").value(2))
+        .andExpect(jsonPath("$.results[0].ticket.requiredRemediation").value("Fix it."))
+        .andExpect(jsonPath("$.results[1].comment").value(nullValue()))
+        .andExpect(jsonPath("$.results[1].photoIds.length()").value(0))
+        .andExpect(jsonPath("$.results[1].ticket").value(nullValue()))
+        // Flagged, but the inspector has not created its ticket yet.
+        .andExpect(jsonPath("$.results[3].comment").value("Flagged requirement 4."))
+        .andExpect(jsonPath("$.results[3].ticket").value(nullValue()));
+
+    // The owner can open the photo and the ticket the inspection names.
+    as(owner, get("/api/photos/{id}", photo))
+        .andExpect(status().isOk())
+        .andExpect(content().contentType("image/webp"))
+        .andExpect(content().bytes(WEBP));
+    as(owner, get("/api/my-store/tickets/{id}", ticket.getId()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(ticket.getId()))
+        .andExpect(jsonPath("$.inspectionId").value(inspection.getId()));
+  }
+
+  @Test
+  @DisplayName("an owner opens a completed follow-up: its one line and the original issue's ticket")
+  void ownerSeesCompletedFollowUp() throws Exception {
+    Inspection original = submitted(bluePlate, today.minusDays(20), 2);
+    RemediationTicket ticket =
+        testData.ticket(result(original, 2), TicketStatus.APPROVED, today.minusDays(6));
+    Inspection done = completedFollowUp(original, 2, today.minusDays(5));
+
+    myInspection(owner, done.getId())
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(done.getId()))
+        .andExpect(jsonPath("$.inspectionDate").value(today.minusDays(5).toString()))
+        .andExpect(jsonPath("$.followUpOfTicketId").value(ticket.getId()))
+        .andExpect(jsonPath("$.violationCount").value(0))
+        .andExpect(jsonPath("$.results.length()").value(1))
+        .andExpect(
+            jsonPath("$.results[0].requirement")
+                .value(result(original, 2).getRequirement().getDescription()))
+        .andExpect(jsonPath("$.results[0].compliant").value(true))
+        .andExpect(jsonPath("$.results[0].comment").value("Fixed."));
+  }
+
+  @Test
+  @DisplayName(
+      "AC 9.2: another store's inspection, a draft, an unsubmitted follow-up and an unknown id all"
+          + " get the same 404, with no data")
+  void inspectionsTheOwnerMayNotSeeAreNotFound() throws Exception {
+    Inspection foreign = submitted(corner, today.minusDays(4), 7, 8);
+    Inspection draft = draft(bluePlate, today);
+    Inspection original = submitted(bluePlate, today.minusDays(20), 2);
+    RemediationTicket ticket =
+        testData.ticket(result(original, 2), TicketStatus.FOLLOW_UP_SCHEDULED, today.plusDays(5));
+    testData.markDraftFollowUp(ticket, false, "Shelving still not installed.");
+    Inspection followUp =
+        inspections
+            .findByFollowUpOfIdInOrderByIdAsc(List.of(result(original, 2).getId()))
+            .get(0);
+
+    for (long id :
+        new long[] {
+          foreign.getId(), draft.getId(), followUp.getId(), followUp.getId() + 1000, 0, -1
+        }) {
+      myInspection(owner, id)
+          .andExpect(status().isNotFound())
+          .andExpect(jsonPath("$.length()").value(1))
+          .andExpect(jsonPath("$.message").value(INSPECTION_NOT_FOUND));
+    }
+    // The other store's inspection is there, for its own owner.
+    myInspection(testData.owner("Corner Bakery Co."), foreign.getId())
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.storeName").value("Corner Bakery Co."));
+  }
+
+  @Test
+  @DisplayName("an inspection id that is not a number gets the same 404 as an unknown id")
+  void inspectionIdNotANumberIsNotFound() throws Exception {
+    for (String id : new String[] {"abc", "1.5", "99999999999999999999"}) {
+      as(owner, get("/api/my-store/inspections/{id}", id))
+          .andExpect(status().isNotFound())
+          .andExpect(jsonPath("$.length()").value(1))
+          .andExpect(jsonPath("$.message").value(INSPECTION_NOT_FOUND));
+    }
+  }
+
+  @Test
+  @DisplayName("an inspector gets the JSON 403 on the owner's inspection, and no token gets 401")
+  void onlyOwnersMayOpenMyInspection() throws Exception {
+    Inspection inspection = submitted(bluePlate, today.minusDays(3), 1);
+
+    myInspection(inspector, inspection.getId())
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$.message").value(NOT_AUTHORIZED));
+    mvc.perform(get("/api/my-store/inspections/{id}", inspection.getId()))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$.message").value("Authentication required."));
+  }
+
   /** A regular inspection submitted on {@code date}, flagging the given checklist numbers. */
   private Inspection submitted(Store store, LocalDate date, int... flagged) {
     return transaction.execute(
@@ -185,8 +335,8 @@ class OwnerInspectionsApiTest {
         });
   }
 
-  private void draft(Store store, LocalDate date) {
-    transaction.executeWithoutResult(tx -> inspections.save(start(store, date, 1)));
+  private Inspection draft(Store store, LocalDate date) {
+    return transaction.execute(tx -> inspections.save(start(store, date, 1)));
   }
 
   private Inspection start(Store store, LocalDate date, int... flagged) {
@@ -215,6 +365,10 @@ class OwnerInspectionsApiTest {
         });
   }
 
+  private long issuePhoto(InspectionResult result) {
+    return photos.save(Photo.ofResult(result, "image/webp", WEBP, clock.instant())).getId();
+  }
+
   /** JSON numbers come back as Integer, so compare ids as ints. */
   private static int id(Inspection inspection) {
     return Math.toIntExact(inspection.getId());
@@ -222,6 +376,10 @@ class OwnerInspectionsApiTest {
 
   private ResultActions myHistory(UserAccount user) throws Exception {
     return as(user, get("/api/my-store/inspections"));
+  }
+
+  private ResultActions myInspection(UserAccount user, long inspectionId) throws Exception {
+    return as(user, get("/api/my-store/inspections/{id}", inspectionId));
   }
 
   private ResultActions as(UserAccount user, MockHttpServletRequestBuilder request)

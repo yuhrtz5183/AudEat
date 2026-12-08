@@ -323,6 +323,61 @@ describe('history (AC 8.1, 9.1)', () => {
     })
     expect(get('inspector', url)).toEqual({ status: 404, body: { message: 'Inspection not found.' } })
   })
+
+  it("O6: shows an owner each inspection of their own store's history, as the inspector sees it", () => {
+    const { get } = setup()
+    for (const who of ['owner', 'otherOwner']) {
+      const history = get(who, '/api/my-store/inspections').body
+      expect(history).toHaveLength(3)
+      for (const { id, inspectionDate, violationCount, followUp } of history) {
+        const detail = get(who, `/api/my-store/inspections/${id}`)
+        expect(detail).toEqual(get('inspector', `/api/inspections/${id}`))
+        expect(detail).toMatchObject({
+          status: 200,
+          body: { id, inspectionDate, violationCount, status: 'submitted', storeId: MOCK_USERS[who].storeId },
+        })
+        expect(detail.body.results).toHaveLength(followUp ? 1 : 8)
+        // The photos and tickets it names are ones this owner can open.
+        for (const { photoIds, ticket } of detail.body.results) {
+          for (const photoId of photoIds) expect(get(who, `/api/photos/${photoId}`).status).toBe(200)
+          if (ticket) expect(get(who, `/api/my-store/tickets/${ticket.id}`).body.inspectionId).toBe(id)
+        }
+      }
+    }
+  })
+
+  it("O6: another store's inspection, a draft, an unsubmitted follow-up and an unknown id are the same 404 (AC 9.2)", () => {
+    const { backend, get } = setup()
+    const [foreign] = get('otherOwner', '/api/my-store/inspections').body
+    const draft = startRegular(backend.db, backend.db.stores[0], MOCK_USERS.inspector, TODAY, 'now')
+    const followUp = get('owner', '/api/my-store/tickets').body.find((ticket) => ticket.followUpInspectionId !== null)
+      .followUpInspectionId
+    for (const id of [foreign.id, draft.id, followUp, 999]) {
+      expect(get('owner', `/api/my-store/inspections/${id}`)).toEqual({
+        status: 404,
+        body: { message: 'Inspection not found.' },
+      })
+    }
+    // They exist: the inspector can open them.
+    for (const id of [foreign.id, draft.id, followUp]) {
+      expect(get('inspector', `/api/inspections/${id}`).status).toBe(200)
+    }
+  })
+
+  it('O6: an id that is not a number is the same 404; an inspector gets 403 and no token gets 401', () => {
+    const { get } = setup()
+    const [latest] = get('owner', '/api/my-store/inspections').body
+    const url = `/api/my-store/inspections/${latest.id}`
+    expect(get('owner', '/api/my-store/inspections/abc')).toEqual({
+      status: 404,
+      body: { message: 'Inspection not found.' },
+    })
+    expect(get('inspector', url)).toEqual({
+      status: 403,
+      body: { message: 'You are not authorized to view this page.' },
+    })
+    expect(get(null, url)).toEqual({ status: 401, body: { message: 'Authentication required.' } })
+  })
 })
 
 describe('I8 ticket queues', () => {
