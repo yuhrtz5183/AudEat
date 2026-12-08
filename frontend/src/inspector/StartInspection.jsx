@@ -41,10 +41,16 @@ export default function StartInspection() {
 
   return (
     <HomeShell title="New inspection">
-      {store ? <h2 className="store-name">{store.name}</h2> : null}
-      {store ? <p className="store-address">{store.address}</p> : null}
       {stores.status === 'loading' || (store && !inspection && !failed) ? (
-        <p className="lede">Starting the inspection…</p>
+        <p className="lede">
+          {store ? (
+            <>
+              Starting inspection for <strong>{store.name}</strong>…
+            </>
+          ) : (
+            'Starting the inspection…'
+          )}
+        </p>
       ) : null}
       {stores.status === 'error' || failed ? (
         <p className="lede">Couldn't start the inspection. Go back to the store and try again.</p>
