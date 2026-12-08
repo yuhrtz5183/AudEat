@@ -38,7 +38,7 @@ export default function InspectionHistory() {
   const { status, inspections, retry } = useHistory(storeId)
 
   return (
-    <HomeShell title="Inspection history">
+    <HomeShell title="Inspection History">
       {store ? (
         <p className="lede">
           <strong>{store.name}</strong> · {store.address}

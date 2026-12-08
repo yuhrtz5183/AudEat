@@ -56,6 +56,7 @@ export default function CreateTicketForm({ resultId, onCreated }) {
         <label htmlFor={`ticket-${resultId}-requiredRemediation`}>Required remediation</label>
         <textarea
           id={`ticket-${resultId}-requiredRemediation`}
+          placeholder="Describe what needs to be fixed…"
           value={requiredRemediation}
           onChange={(event) => {
             setRequiredRemediation(event.target.value)

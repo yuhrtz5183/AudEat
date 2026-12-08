@@ -37,25 +37,22 @@ export function violationsText(count) {
 function InspectionRow({ inspection }) {
   return (
     <li className="ticket-card">
-      <p className="ticket-issue">
-        <time dateTime={inspection.inspectionDate}>{formatDate(inspection.inspectionDate)}</time>
+      <div className="history-card-top">
+        <span className="store-name">
+          <time dateTime={inspection.inspectionDate}>{formatDate(inspection.inspectionDate)}</time>
+        </span>
+        <span
+          className={
+            inspection.violationCount === 0 ? 'badge badge-compliant' : 'badge badge-flagged'
+          }
+        >
+          {violationsText(inspection.violationCount)}
+        </span>
         {inspection.followUp ? (
-          <>
-            {' '}
-            <span className="badge history-badge">Follow-up inspection</span>
-          </>
+          <span className="badge history-badge">Follow-up inspection</span>
         ) : null}
-      </p>
-      <dl className="ticket-facts">
-        <div>
-          <dt>Violations</dt>
-          <dd>{violationsText(inspection.violationCount)}</dd>
-        </div>
-        <div>
-          <dt>Inspector</dt>
-          <dd>{inspection.inspectorName}</dd>
-        </div>
-      </dl>
+      </div>
+      <span className="store-address">Inspector: {inspection.inspectorName}</span>
     </li>
   )
 }
@@ -66,7 +63,7 @@ export default function MyInspections() {
   const { status, inspections, retry } = useMyInspections()
 
   return (
-    <HomeShell title="Inspection history">
+    <HomeShell title="Inspection History">
       {status === 'loading' ? <p className="lede">Loading your inspection history…</p> : null}
       {status === 'error' ? (
         <p className="lede">
@@ -81,7 +78,10 @@ export default function MyInspections() {
       ) : null}
       {status === 'ready' && inspections.length > 0 ? (
         <>
-          <p className="lede">Newest first.</p>
+          <p className="store-count">
+            {inspections.length} {inspections.length === 1 ? 'inspection' : 'inspections'} · Newest
+            first
+          </p>
           <ul className="ticket-list" aria-label="Inspections">
             {inspections.map((inspection) => (
               <InspectionRow key={inspection.id} inspection={inspection} />

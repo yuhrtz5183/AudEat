@@ -1072,8 +1072,16 @@ select {
   padding: 14px 16px;
   background: #ffffff;
   border: 1px solid var(--line);
-  border-left: 4px solid var(--moss);
   border-radius: 8px;
+}
+
+.remediation-box .ticket-facts div {
+  grid-template-columns: 165px 1fr;
+  gap: 16px;
+}
+
+.remediation-box-actions .text-button {
+  font-size: 0.85rem;
 }
 
 .remediation-box-header {
@@ -1099,8 +1107,22 @@ select {
   padding: 14px 16px;
   background: #fff9f8;
   border: 1px dashed rgba(184, 66, 47, 0.35);
-  border-left: 4px solid var(--stamp);
   border-radius: 8px;
+}
+
+.ticket-action-box .evidence-form {
+  max-width: none;
+}
+
+.ticket-action-box textarea {
+  width: 100%;
+  min-height: 76px;
+}
+
+.ticket-action-box button[type='submit'] {
+  min-height: 36px;
+  padding: 8px 16px;
+  font-size: 0.9rem;
 }
 
 .ticket-action-header {
@@ -1668,6 +1690,28 @@ select {
   background: #fff;
   color: var(--ink);
   box-shadow: 0 1px 2px rgba(28, 25, 22, 0.08);
+}
+
+.inspection-filters,
+.remediation-box-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.inspection-summary .queue-tabs {
+  margin-top: 0;
+}
+
+.inspection-summary .queue-tab {
+  min-height: 34px;
+  padding: 4px 14px;
+}
+
+.inspection-summary .queue-tab.active {
+  background: var(--moss);
+  color: #ffffff;
 }
 
 .queue-tab:focus-visible,

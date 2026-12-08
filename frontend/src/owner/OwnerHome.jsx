@@ -78,7 +78,7 @@ export default function OwnerHome() {
               My remediation tickets
             </Link>
             <Link className="action-link secondary-action" to="/my-store/inspections">
-              Inspection history
+              Inspection History
             </Link>
           </div>
         </>

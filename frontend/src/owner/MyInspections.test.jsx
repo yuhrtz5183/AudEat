@@ -30,7 +30,7 @@ function rows() {
     .getAllByRole('listitem')
     .map((item) => [
       item.querySelector('time').textContent,
-      within(item).getByText('Violations', { selector: 'dt' }).nextElementSibling.textContent,
+      item.querySelector('.badge-compliant, .badge-flagged').textContent,
     ])
 }
 
@@ -59,7 +59,7 @@ describe("a store owner sees their store's inspection history (US 9)", () => {
       .filter((url) => url.pathname === '/api/my-store/inspections')
     expect(sent.map((url) => url.search)).toEqual([''])
     expect(screen.queryByText('No inspections recorded for this store')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'Inspection history' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Inspection History' })).toBeInTheDocument()
   })
 
   it("AC 9.1: another owner sees only their own store's history, with the follow-up marked", async () => {
@@ -135,7 +135,7 @@ describe("a store owner sees their store's inspection history (US 9)", () => {
     signInAs('owner')
     const { user } = renderApp('/my-store')
 
-    await user.click(await screen.findByRole('link', { name: 'Inspection history' }))
+    await user.click(await screen.findByRole('link', { name: 'Inspection History' }))
 
     expect(await screen.findByRole('list', { name: 'Inspections' })).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent('/my-store/inspections')

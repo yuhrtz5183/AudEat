@@ -106,7 +106,10 @@ export default function TicketPage() {
           ) : null}
 
           <section className="ticket-section" aria-labelledby="issue-heading">
-            <h2 id="issue-heading">Flagged issue</h2>
+            <div className="result-header">
+              <h2 id="issue-heading">Flagged issue</h2>
+              <TicketStatus ticket={ticket} />
+            </div>
             <p className="ticket-issue">{ticket.issue.requirement}</p>
             <dl className="ticket-facts">
               <div>

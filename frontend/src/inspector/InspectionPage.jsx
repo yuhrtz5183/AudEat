@@ -51,13 +51,27 @@ export default function InspectionPage() {
   const [finished, setFinished] = useState(null)
   const inspection = finished ?? loaded
   const [createdId, setCreatedId] = useState(null)
-  const [flaggedOnly, setFlaggedOnly] = useState(false)
+  const [filter, setFilter] = useState('all')
   const justSubmitted = finished !== null || location.state?.submitted === true
   const results = inspection?.results ?? []
   const compliantCount = results.filter((result) => result.compliant === true).length
   const flaggedCount = results.filter((result) => result.compliant === false).length
+  const notMarkedCount = results.filter((result) => result.compliant === null).length
   const needsTicketCount = results.filter((result) => result.compliant === false && !result.ticket).length
-  const visibleResults = flaggedOnly ? results.filter((result) => result.compliant === false) : results
+  const urgencyRank = (result) => {
+    if (result.compliant === false && !result.ticket) return 0
+    if (result.compliant === false && result.ticket?.overdue) return 1
+    if (result.compliant === false) return 2
+    if (result.compliant === null) return 3
+    return 4
+  }
+  const filteredResults =
+    filter === 'flagged'
+      ? results.filter((result) => result.compliant === false)
+      : filter === 'needsTicket'
+        ? results.filter((result) => result.compliant === false && !result.ticket)
+        : results
+  const visibleResults = [...filteredResults].sort((a, b) => urgencyRank(a) - urgencyRank(b))
 
   return (
     <HomeShell title={inspection?.storeName ?? (status === 'notFound' ? 'Inspection not found' : 'Inspection')}>
@@ -77,6 +91,12 @@ export default function InspectionPage() {
             <time dateTime={inspection.inspectionDate}>{formatDate(inspection.inspectionDate)}</time>
             {' · '}
             {inspection.inspectorName}
+            {inspection.followUp ? (
+              <>
+                {' '}
+                <span className="badge history-badge">Follow-up inspection</span>
+              </>
+            ) : null}
           </p>
           {justSubmitted ? (
             <p className="notice" role="status">Inspection submitted.</p>
@@ -90,26 +110,57 @@ export default function InspectionPage() {
           {inspection.status === 'draft' ? null : (
             <>
               <div className="inspection-summary">
-                <span>
-                  {compliantCount} compliant · {flaggedCount} flagged
-                  {needsTicketCount > 0 ? ` · ${needsTicketCount} needing a ticket` : ''}
-                </span>
+                <div className="checklist-summary-pills">
+                  <span className="badge badge-compliant">
+                    {compliantCount} of {results.length} compliant
+                  </span>
+                  {notMarkedCount > 0 ? (
+                    <span className="badge">{notMarkedCount} not marked</span>
+                  ) : null}
+                </div>
                 {flaggedCount > 0 ? (
-                  <button
-                    type="button"
-                    className={flaggedOnly ? 'queue-tab active' : 'queue-tab'}
-                    aria-pressed={flaggedOnly}
-                    onClick={() => setFlaggedOnly((current) => !current)}
-                  >
-                    Flagged only ({flaggedCount})
-                  </button>
+                  <div className="queue-tabs inspection-filters" role="group" aria-label="Filter checklist">
+                    <button
+                      type="button"
+                      className={filter === 'all' ? 'queue-tab active' : 'queue-tab'}
+                      aria-pressed={filter === 'all'}
+                      onClick={() => setFilter('all')}
+                    >
+                      All ({results.length})
+                    </button>
+                    <button
+                      type="button"
+                      className={filter === 'flagged' ? 'queue-tab active' : 'queue-tab'}
+                      aria-pressed={filter === 'flagged'}
+                      onClick={() => setFilter('flagged')}
+                    >
+                      Flagged ({flaggedCount})
+                    </button>
+                    {needsTicketCount > 0 ? (
+                      <button
+                        type="button"
+                        className={filter === 'needsTicket' ? 'queue-tab active' : 'queue-tab'}
+                        aria-pressed={filter === 'needsTicket'}
+                        onClick={() => setFilter('needsTicket')}
+                      >
+                        Needs ticket ({needsTicketCount})
+                      </button>
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
               <ul className="ticket-list" aria-label="Checklist">
-                {visibleResults.map((result) => (
-              <li key={result.id} className="ticket-card">
-                <div className="result-header">
-                  <p className="ticket-issue">{result.requirement}</p>
+                {visibleResults.map((result) => {
+                  const cardClass =
+                    result.compliant === false
+                      ? 'ticket-card checklist-card-flagged'
+                      : result.compliant === true
+                        ? 'ticket-card checklist-card-compliant'
+                        : 'ticket-card'
+                  return (
+                    <li key={result.id} className={cardClass}>
+                      <div className="result-header">
+                        <p className="ticket-issue">{result.requirement}</p>
                   <span
                     className={`badge ${
                       result.compliant === true
@@ -141,13 +192,20 @@ export default function InspectionPage() {
                   <div className="remediation-box">
                     <div className="remediation-box-header">
                       <span className="remediation-box-title">Remediation ticket</span>
-                      <TicketStatus ticket={result.ticket} />
+                      <div className="remediation-box-actions">
+                        <TicketStatus ticket={result.ticket} />
+                        {result.ticket.id ? (
+                          <Link className="text-button" to={`/tickets/${result.ticket.id}`}>
+                            View ticket →
+                          </Link>
+                        ) : null}
+                      </div>
                     </div>
                     <dl className="ticket-facts">
                       <div>
                         <dt>Deadline</dt>
                         <dd>
-                          Ticket due <TicketDeadline ticket={result.ticket} />
+                          <TicketDeadline ticket={result.ticket} />
                         </dd>
                       </div>
                       <div>
@@ -172,15 +230,16 @@ export default function InspectionPage() {
                     />
                   </div>
                 ) : null}
-              </li>
-            ))}
+                    </li>
+                  )
+                })}
               </ul>
             </>
           )}
         </>
       ) : null}
       <Link className="text-button back-link" to={inspection ? `/stores/${inspection.storeId}/inspections` : '/stores'}>
-        Back to inspection history
+        Back to Inspection History
       </Link>
     </HomeShell>
   )
