@@ -132,6 +132,26 @@ function FollowUp({ followUp }) {
   )
 }
 
+function NextAction({ ticket }) {
+  if (ticket.status === 'open') {
+    return <div className="owner-next-action"><span className="review-step">Next action</span><strong>Complete the fix and send evidence</strong><span>Use the inspector's instructions below, then add a note and photos.</span></div>
+  }
+  if (ticket.status === 'rejected') {
+    const reason = rejectionReason(ticket)
+    return <div className="owner-next-action owner-next-action-warning"><span className="review-step">Action required</span><strong>Update the fix and send new evidence</strong><span>{reason ?? 'The inspector asked for more work.'}</span></div>
+  }
+  if (ticket.status === 'awaiting_review') {
+    return <div className="owner-next-action"><span className="review-step">Waiting on inspector</span><strong>Your evidence was sent</strong><span>The inspector will review your update. You can check the decision below.</span></div>
+  }
+  if (ticket.status === 'follow_up_scheduled') {
+    return <div className="owner-next-action"><span className="review-step">Next action</span><strong>Prepare for the follow-up inspection</strong><span>{ticket.followUpDate ? `Scheduled for ${formatDate(ticket.followUpDate)}. ` : ''}The issue remains unresolved until it is checked.</span></div>
+  }
+  if (ticket.status === 'approved') {
+    return <div className="owner-next-action owner-next-action-success"><span className="review-step">Complete</span><strong>Remediation approved</strong><span>The inspector confirmed the issue is resolved.</span></div>
+  }
+  return null
+}
+
 function TicketDetails({ ticket, onEvidenceSent, onReload }) {
   const reason = ticket.status === 'rejected' ? rejectionReason(ticket) : null
   // Scheduled follow-ups show as the follow-up date; only completed ones have a result.
@@ -139,6 +159,7 @@ function TicketDetails({ ticket, onEvidenceSent, onReload }) {
 
   return (
     <>
+      <NextAction ticket={ticket} />
       {ticket.status === 'rejected' ? (
         <p className="alert action-required">
           {ACTION_REQUIRED}
@@ -171,23 +192,20 @@ function TicketDetails({ ticket, onEvidenceSent, onReload }) {
       </section>
 
       <section className="ticket-section" aria-labelledby="remediation-heading">
-        <h2 id="remediation-heading">Remediation</h2>
+        <div className="result-header">
+          <h2 id="remediation-heading">Remediation</h2>
+          <TicketStatus ticket={ticket} />
+        </div>
+        <div className="owner-required-fix">
+          <span>What needs to be done</span>
+          <p>{ticket.requiredRemediation}</p>
+        </div>
         <dl className="ticket-facts">
-          <div>
-            <dt>Status</dt>
-            <dd>
-              <TicketStatus ticket={ticket} />
-            </dd>
-          </div>
           <div>
             <dt>Deadline</dt>
             <dd>
               <TicketDeadline ticket={ticket} />
             </dd>
-          </div>
-          <div>
-            <dt>Required remediation</dt>
-            <dd>{ticket.requiredRemediation}</dd>
           </div>
           {ticket.followUpDate ? (
             <div>

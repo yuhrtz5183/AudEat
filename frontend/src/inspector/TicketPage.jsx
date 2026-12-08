@@ -144,13 +144,22 @@ export default function TicketPage() {
           </section>
 
           <section className="ticket-section" aria-labelledby="evidence-heading">
-            <h2 id="evidence-heading">Owner's evidence</h2>
+            <div className="review-section-heading">
+              <div>
+                {ticket.status === 'awaiting_review' ? <p className="review-step">Needs review</p> : null}
+                <h2 id="evidence-heading">{ticket.status === 'awaiting_review' ? "Review owner's evidence" : "Owner's evidence"}</h2>
+                {ticket.status === 'awaiting_review' ? (
+                  <p className="review-intro">Compare the owner's update with the required fix.</p>
+                ) : null}
+              </div>
+              {ticket.status === 'awaiting_review' ? <span className="review-pending">Pending decision</span> : null}
+            </div>
             {ticket.submissions.length === 0 ? (
               <p className="lede">No evidence has been submitted.</p>
             ) : (
               <ul className="ticket-list" aria-label="Owner's evidence">
                 {ticket.submissions.map((submission) => (
-                  <li key={submission.id} className="ticket-card">
+                  <li key={submission.id} className="ticket-card evidence-card">
                     <p className="submission-date">
                       Sent on{' '}
                       <time dateTime={submission.submittedAt}>{formatInstantDate(submission.submittedAt)}</time>
@@ -162,9 +171,9 @@ export default function TicketPage() {
                       empty="No evidence photos."
                     />
                     <dl className="ticket-facts">
-                      <div>
-                        <dt>Decision</dt>
-                        <dd>{DECISION_LABEL[submission.decision] ?? 'Waiting for review'}</dd>
+                      <div className={`evidence-decision${submission.decision ? ` evidence-decision-${submission.decision}` : ' evidence-decision-pending'}`}>
+                        <dt>Review status</dt>
+                        <dd>{DECISION_LABEL[submission.decision] ?? 'Awaiting your decision'}</dd>
                       </div>
                       {submission.reviewComment ? (
                         <div>
@@ -177,26 +186,35 @@ export default function TicketPage() {
                 ))}
               </ul>
             )}
+            {ticket.status === 'awaiting_review' ? (
+              <div className="review-decision-inline" aria-label="Review decision">
+                <div className="review-decision-heading">
+                  <span className="review-step">Decision</span>
+                  <h3>Choose an outcome</h3>
+                  <p className="review-intro">The owner will be notified of your decision.</p>
+                </div>
+                <ReviewForm ticketId={ticket.id} onReviewed={onReviewed} />
+              </div>
+            ) : null}
           </section>
 
-          {ticket.followUpDate ? (
-            <p className="lede">
-              Follow-up inspection on{' '}
-              <time dateTime={ticket.followUpDate}>{formatDate(ticket.followUpDate)}</time>. The issue stays
-              unresolved until that inspection is completed.
-            </p>
-          ) : null}
-          {ticket.followUpInspectionId ? (
-            <Link className="action-link" to={`/inspections/${ticket.followUpInspectionId}`}>
-              Complete follow-up
-            </Link>
-          ) : null}
-
-          {ticket.status === 'awaiting_review' ? (
-            <section className="ticket-section" aria-label="Review decision">
-              <ReviewForm ticketId={ticket.id} onReviewed={onReviewed} />
+          {ticket.followUpDate || ticket.followUpInspectionId ? (
+            <section className="ticket-section follow-up-panel" aria-labelledby="follow-up-heading">
+              <div className="follow-up-copy">
+                <p className="review-step">Next action</p>
+                <h2 id="follow-up-heading">Follow-up inspection</h2>
+                {ticket.followUpDate ? (
+                  <p>Scheduled for <time dateTime={ticket.followUpDate}>{formatDate(ticket.followUpDate)}</time>. The issue remains unresolved until the inspection is completed.</p>
+                ) : <p>The issue remains unresolved until the follow-up inspection is completed.</p>}
+              </div>
+              {ticket.followUpInspectionId ? (
+                <Link className="action-link" to={`/inspections/${ticket.followUpInspectionId}`}>
+                  Complete follow-up <span aria-hidden="true">→</span>
+                </Link>
+              ) : null}
             </section>
           ) : null}
+
         </>
       ) : null}
       <Link className="text-button back-link" to="/tickets">Back to remediation tickets</Link>

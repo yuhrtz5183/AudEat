@@ -5,22 +5,23 @@ import { HomeShell } from '../home/Home.jsx'
 import { TicketDeadline, TicketStatus } from '../owner/TicketStatus.jsx'
 
 function useQueues() {
-  const [state, setState] = useState({ status: 'loading', overdue: [], awaiting: [], followUps: [] })
+  const [state, setState] = useState({ status: 'loading', open: [], overdue: [], awaiting: [], followUps: [] })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
-    setState({ status: 'loading', overdue: [], awaiting: [], followUps: [] })
+    setState({ status: 'loading', open: [], overdue: [], awaiting: [], followUps: [] })
     Promise.all([
+      fetchTickets('open'),
       fetchTickets('overdue'),
       fetchTickets('awaiting_review'),
       fetchTickets('follow_up_scheduled'),
     ]).then(
-      ([overdue, awaiting, followUps]) => {
-        if (active) setState({ status: 'ready', overdue, awaiting, followUps })
+      ([open, overdue, awaiting, followUps]) => {
+        if (active) setState({ status: 'ready', open, overdue, awaiting, followUps })
       },
       () => {
-        if (active) setState({ status: 'error', overdue: [], awaiting: [], followUps: [] })
+        if (active) setState({ status: 'error', open: [], overdue: [], awaiting: [], followUps: [] })
       },
     )
     return () => {
@@ -104,7 +105,7 @@ function Queue({ id, title, tickets, empty, label, badgeClass = '' }) {
   )
 }
 
-const TABS = ['all', 'overdue', 'awaiting', 'followUps']
+const TABS = ['all', 'open', 'overdue', 'awaiting', 'followUps']
 
 // Overdue tickets (US 11), evidence waiting for review (US 6), and scheduled follow-ups (AC 7.3).
 export default function ReviewQueue() {
@@ -112,14 +113,16 @@ export default function ReviewQueue() {
   const initialTab = TABS.includes(location.state?.tab) ? location.state.tab : 'all'
   const [tab, setTab] = useState(initialTab)
   const [storeQuery, setStoreQuery] = useState(location.state?.storeName ?? '')
-  const { status, overdue, awaiting, followUps, retry } = useQueues()
+  const { status, open, overdue, awaiting, followUps, retry } = useQueues()
   const normalizedStore = storeQuery.trim().toLocaleLowerCase()
   const matchesStore = (ticket) =>
     normalizedStore === '' || ticket.storeName.toLocaleLowerCase().includes(normalizedStore)
+  // Overdue is a derived view of open tickets; keep those cards in their own queue.
+  const filteredOpen = open.filter((ticket) => !ticket.overdue && matchesStore(ticket))
   const filteredOverdue = overdue.filter(matchesStore)
   const filteredAwaiting = awaiting.filter(matchesStore)
   const filteredFollowUps = followUps.filter(matchesStore)
-  const total = filteredOverdue.length + filteredAwaiting.length + filteredFollowUps.length
+  const total = filteredOpen.length + filteredOverdue.length + filteredAwaiting.length + filteredFollowUps.length
 
   return (
     <HomeShell title="Remediation tickets">
@@ -165,6 +168,15 @@ export default function ReviewQueue() {
             <button
               type="button"
               role="tab"
+              aria-selected={tab === 'open'}
+              className={tab === 'open' ? 'queue-tab active' : 'queue-tab'}
+              onClick={() => setTab('open')}
+            >
+              Open ({filteredOpen.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={tab === 'overdue'}
               className={tab === 'overdue' ? 'queue-tab active' : 'queue-tab'}
               onClick={() => setTab('overdue')}
@@ -191,6 +203,15 @@ export default function ReviewQueue() {
             </button>
           </div>
 
+          {tab === 'all' || tab === 'open' ? (
+            <Queue
+              id="open-tickets"
+              title="Open"
+              tickets={filteredOpen}
+              empty={normalizedStore ? 'No open tickets for this store.' : 'No open tickets.'}
+              label="Open tickets"
+            />
+          ) : null}
           {tab === 'all' || tab === 'overdue' ? (
             <Queue
               id="overdue-tickets"

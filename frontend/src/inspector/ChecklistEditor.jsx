@@ -187,6 +187,13 @@ export default function ChecklistEditor({ inspection, onSubmitted }) {
 
   return (
     <form className="checklist-editor" onSubmit={onSubmit} noValidate>
+      {inspection.followUp ? (
+        <div className="follow-up-checklist-intro">
+          <span className="review-step">Follow-up inspection</span>
+          <h2>Check the flagged issue</h2>
+          <p>Mark whether the original issue has been fixed. Add a note or photo if it is still flagged.</p>
+        </div>
+      ) : null}
       <div className="checklist-progress" aria-live="polite">
         <div className="checklist-progress-row">
           <span>
@@ -195,7 +202,7 @@ export default function ChecklistEditor({ inspection, onSubmitted }) {
                 <strong>{inspection.storeName}</strong> ·{' '}
               </>
             ) : null}
-            <strong>{markedCount}</strong> of {lines.length} requirements marked
+            <strong>{markedCount}</strong> of {lines.length} {inspection.followUp ? 'checks complete' : 'requirements marked'}
           </span>
           <div className="checklist-progress-actions">
             {saving ? <span className="checklist-saving">Saving…</span> : null}
@@ -317,7 +324,7 @@ export default function ChecklistEditor({ inspection, onSubmitted }) {
             </span>
           </div>
         ) : (
-          <span className="lede">Mark every requirement to submit.</span>
+          <span className="lede">{inspection.followUp ? 'Mark every check to complete the follow-up.' : 'Mark every requirement to submit.'}</span>
         )}
         <div className="checklist-footer-actions">
           {markedCount > 0 ? (
@@ -331,7 +338,7 @@ export default function ChecklistEditor({ inspection, onSubmitted }) {
             </button>
           ) : null}
           <button type="submit" className="submit" disabled={pending}>
-            {pending ? 'Submitting…' : 'Submit inspection'}
+            {pending ? 'Submitting…' : inspection.followUp ? 'Complete follow-up inspection' : 'Submit inspection'}
           </button>
         </div>
       </div>
