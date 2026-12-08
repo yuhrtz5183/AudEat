@@ -48,6 +48,12 @@ select {
   flex-direction: column;
 }
 
+.auth-shell .home-bar {
+  background: rgba(255, 255, 255, 0.96);
+  min-height: 70px;
+  padding: 0 24px;
+}
+
 .auth-main {
   flex: 1;
   display: flex;
