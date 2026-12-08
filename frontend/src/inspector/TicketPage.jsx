@@ -97,9 +97,12 @@ export default function TicketPage() {
       {ticket ? (
         <>
           {recorded ? (
-            <p className="notice evidence-sent" role="status" tabIndex={-1} ref={recordedRef}>
-              {RECORDED[recorded]}
-            </p>
+            <div className="notice evidence-sent" role="status" tabIndex={-1} ref={recordedRef}>
+              <p>{RECORDED[recorded]}</p>
+              <Link className="action-link secondary-action ticket-card-action" to="/tickets">
+                Back to remediation tickets
+              </Link>
+            </div>
           ) : null}
 
           <section className="ticket-section" aria-labelledby="issue-heading">
@@ -108,7 +111,15 @@ export default function TicketPage() {
             <dl className="ticket-facts">
               <div>
                 <dt>Store</dt>
-                <dd>{ticket.storeName}</dd>
+                <dd>
+                  {ticket.storeId ? (
+                    <Link className="store-link" to={`/stores/${ticket.storeId}`}>
+                      {ticket.storeName}
+                    </Link>
+                  ) : (
+                    ticket.storeName
+                  )}
+                </dd>
               </div>
               <div>
                 <dt>Status</dt>

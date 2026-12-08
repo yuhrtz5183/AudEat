@@ -71,4 +71,30 @@ describe('US 6 Review remediation', () => {
     expect(screen.getByText('Unresolved')).toBeInTheDocument()
     expect(screen.getByText(/Follow-up inspection on/)).toBeInTheDocument()
   })
+
+  it('filters queues with tabs and opens ticket review from the Review evidence button', async () => {
+    const { user } = openReviewQueue()
+
+    await screen.findByRole('list', { name: 'Tickets awaiting review' })
+    await user.click(screen.getByRole('tab', { name: /Awaiting review \(1\)/ }))
+
+    expect(screen.getByRole('list', { name: 'Tickets awaiting review' })).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Scheduled follow-ups' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Review evidence' }))
+    expect(await screen.findByRole('button', { name: 'Record decision' })).toBeInTheDocument()
+  })
+
+  it('filters remediation tickets by store name and links back to the store page', async () => {
+    const { user } = openReviewQueue()
+
+    const filter = await screen.findByRole('searchbox', { name: 'Filter by store' })
+    await user.type(filter, 'harbor')
+    expect(screen.getByText('No tickets awaiting review for this store.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    const waiting = screen.getByRole('list', { name: 'Tickets awaiting review' })
+    await user.click(waiting.querySelector('a.store-link'))
+    expect(screen.getByTestId('location')).toHaveTextContent('/stores/1')
+  })
 })

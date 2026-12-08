@@ -51,7 +51,13 @@ export default function InspectionPage() {
   const [finished, setFinished] = useState(null)
   const inspection = finished ?? loaded
   const [createdId, setCreatedId] = useState(null)
+  const [flaggedOnly, setFlaggedOnly] = useState(false)
   const justSubmitted = finished !== null || location.state?.submitted === true
+  const results = inspection?.results ?? []
+  const compliantCount = results.filter((result) => result.compliant === true).length
+  const flaggedCount = results.filter((result) => result.compliant === false).length
+  const needsTicketCount = results.filter((result) => result.compliant === false && !result.ticket).length
+  const visibleResults = flaggedOnly ? results.filter((result) => result.compliant === false) : results
 
   return (
     <HomeShell title={inspection?.storeName ?? (status === 'notFound' ? 'Inspection not found' : 'Inspection')}>
@@ -82,8 +88,25 @@ export default function InspectionPage() {
             <ChecklistEditor inspection={inspection} onSubmitted={setFinished} />
           ) : null}
           {inspection.status === 'draft' ? null : (
-          <ul className="ticket-list" aria-label="Checklist">
-            {inspection.results.map((result) => (
+            <>
+              <div className="inspection-summary">
+                <span>
+                  {compliantCount} compliant · {flaggedCount} flagged
+                  {needsTicketCount > 0 ? ` · ${needsTicketCount} needing a ticket` : ''}
+                </span>
+                {flaggedCount > 0 ? (
+                  <button
+                    type="button"
+                    className={flaggedOnly ? 'queue-tab active' : 'queue-tab'}
+                    aria-pressed={flaggedOnly}
+                    onClick={() => setFlaggedOnly((current) => !current)}
+                  >
+                    Flagged only ({flaggedCount})
+                  </button>
+                ) : null}
+              </div>
+              <ul className="ticket-list" aria-label="Checklist">
+                {visibleResults.map((result) => (
               <li key={result.id} className="ticket-card">
                 <div className="result-header">
                   <p className="ticket-issue">{result.requirement}</p>
@@ -151,7 +174,8 @@ export default function InspectionPage() {
                 ) : null}
               </li>
             ))}
-          </ul>
+              </ul>
+            </>
           )}
         </>
       ) : null}

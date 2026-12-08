@@ -15,6 +15,8 @@ export default function ChecklistEditor({ inspection, onSubmitted }) {
   const [uploadingId, setUploadingId] = useState(null)
   const [formError, setFormError] = useState(null)
   const [pending, setPending] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const markedCount = lines.filter((line) => line.compliant === true || line.compliant === false).length
 
   function replace(saved) {
     setLines((current) => current.map((line) => (line.id === saved.id ? { ...line, ...saved } : line)))
@@ -26,12 +28,17 @@ export default function ChecklistEditor({ inspection, onSubmitted }) {
   }
 
   async function persist(line, compliant, comment) {
-    const saved = await updateResult(line.id, {
-      compliant,
-      comment: comment?.trim() ? comment.trim() : null,
-    })
-    replace(saved)
-    return saved
+    setSaving(true)
+    try {
+      const saved = await updateResult(line.id, {
+        compliant,
+        comment: comment?.trim() ? comment.trim() : null,
+      })
+      replace(saved)
+      return saved
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function choose(line, compliant) {
@@ -137,12 +144,23 @@ export default function ChecklistEditor({ inspection, onSubmitted }) {
 
   return (
     <form onSubmit={onSubmit} noValidate>
-      <p className="lede">Mark every requirement, then submit the inspection.</p>
+      <div className="checklist-progress" aria-live="polite">
+        <span>
+          <strong>{markedCount}</strong> of {lines.length} requirements marked
+        </span>
+        {saving ? <span className="checklist-saving">Saving…</span> : null}
+      </div>
       <ul className="ticket-list" aria-label="Checklist">
         {lines.map((line) => {
           const message = lineError(errors, line.id)
+          const cardClass =
+            line.compliant === false
+              ? 'ticket-card checklist-card-flagged'
+              : line.compliant === true
+                ? 'ticket-card checklist-card-compliant'
+                : 'ticket-card'
           return (
-            <li key={line.id} className="ticket-card">
+            <li key={line.id} className={cardClass}>
               <fieldset>
                 <legend className="ticket-issue">{line.requirement}</legend>
                 <div className="mark-choices">

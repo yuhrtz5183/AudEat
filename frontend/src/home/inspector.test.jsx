@@ -89,4 +89,48 @@ describe('inspector store selection (US 14)', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/stores')
     expect(fetch.mock.calls.some(([url]) => new URL(url, 'http://localhost').pathname.includes('inspection'))).toBe(false)
   })
+
+  it('shows remediation queue counts on /stores and opens the selected queue tab', async () => {
+    stubApi()
+    signInAs('inspector')
+    const { user } = renderApp('/stores')
+
+    const awaitingLink = await screen.findByRole('link', { name: /1 awaiting review/i })
+    await user.click(awaitingLink)
+
+    expect(screen.getByTestId('location')).toHaveTextContent('/tickets')
+    expect(await screen.findByRole('tab', { name: /Awaiting review \(1\)/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(screen.getByRole('list', { name: 'Tickets awaiting review' })).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Overdue tickets' })).not.toBeInTheDocument()
+  })
+
+  it('filters stores by address and clears the search', async () => {
+    signInInspector()
+    const { user } = renderApp('/stores')
+    const list = await screen.findByRole('list', { name: 'Stores' })
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search stores by name' }), 'wharf')
+    expect(within(list).getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Harbor Noodle House88 Wharf Ave',
+    ])
+
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(within(list).getAllByRole('link')).toHaveLength(3)
+  })
+
+  it('opens a store remediation tickets view pre-filtered from StoreDetails', async () => {
+    stubApi()
+    signInAs('inspector')
+    const { user } = renderApp('/stores/1')
+
+    await user.click(await screen.findByRole('link', { name: 'View remediation tickets' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/tickets')
+    expect(await screen.findByRole('searchbox', { name: 'Filter by store' })).toHaveValue(
+      'Blue Plate Diner',
+    )
+    expect(screen.getByRole('list', { name: 'Tickets awaiting review' })).toBeInTheDocument()
+  })
 })

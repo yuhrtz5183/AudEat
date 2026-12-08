@@ -1,13 +1,28 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useLocation, useParams } from 'react-router'
+import { Link, NavLink, Navigate, useLocation, useParams } from 'react-router'
+import { fetchTickets } from '../api/inspector.js'
 import { useAuth } from '../auth/AuthContext.jsx'
+import { ROLE_HOME } from '../auth/roles.js'
 import { useStores } from '../auth/useStores.js'
 
 // The inspector's store pages (US 14), plus the shell every signed-in page uses.
 const STORE_SELECTION_REQUIRED = 'Select a store before starting an inspection.'
 
+const NAV_LINKS = {
+  inspector: [
+    { to: '/stores', label: 'Stores' },
+    { to: '/tickets', label: 'Tickets' },
+  ],
+  owner: [
+    { to: '/my-store', label: 'My store', end: true },
+    { to: '/my-store/tickets', label: 'Tickets' },
+    { to: '/my-store/inspections', label: 'History' },
+  ],
+}
+
 export function HomeShell({ title, children }) {
   const { user, signOut } = useAuth()
+  const navItems = NAV_LINKS[user.role] ?? []
 
   useEffect(() => {
     document.title = title
@@ -16,7 +31,23 @@ export function HomeShell({ title, children }) {
   return (
     <div className="home">
       <header className="home-bar">
-        <span className="brand">AudEat</span>
+        <Link className="brand brand-link" to={ROLE_HOME[user.role] ?? '/'}>
+          AudEat
+        </Link>
+        {navItems.length > 0 ? (
+          <nav className="home-nav" aria-label="Workspace">
+            {navItems.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) => (isActive ? 'home-nav-link active' : 'home-nav-link')}
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+        ) : null}
         <div className="account">
           <span>{user.name}</span>
           <button type="button" className="text-button" onClick={signOut}>
@@ -32,23 +63,80 @@ export function HomeShell({ title, children }) {
   )
 }
 
+function useQueueCounts() {
+  const [counts, setCounts] = useState(null)
+
+  useEffect(() => {
+    let active = true
+    Promise.all([
+      fetchTickets('overdue'),
+      fetchTickets('awaiting_review'),
+      fetchTickets('follow_up_scheduled'),
+    ]).then(
+      ([overdue, awaiting, followUps]) => {
+        if (active) {
+          setCounts({
+            overdue: overdue.length,
+            awaiting: awaiting.length,
+            followUps: followUps.length,
+          })
+        }
+      },
+      () => {},
+    )
+    return () => {
+      active = false
+    }
+  }, [])
+
+  return counts
+}
+
 // Inspectors land on the store list (AC 13.1). Selecting and searching stores is US 14.
 export function InspectorHome() {
   const stores = useStores(true)
+  const queueCounts = useQueueCounts()
   const location = useLocation()
   const [query, setQuery] = useState('')
   const normalizedQuery = query.trim().toLocaleLowerCase()
-  const visibleStores = stores.items.filter((store) =>
-    store.name.toLocaleLowerCase().includes(normalizedQuery),
+  const visibleStores = stores.items.filter(
+    (store) =>
+      store.name.toLocaleLowerCase().includes(normalizedQuery) ||
+      store.address.toLocaleLowerCase().includes(normalizedQuery),
   )
 
   return (
     <HomeShell title="Stores">
-      <p className="lede">Every store registered in AudEat.</p>
-      <div className="store-actions">
-        <Link className="action-link secondary-action" to="/tickets">
-          Remediation tickets
-        </Link>
+      <p className="lede">
+        Select a store to start an inspection, view history, or check its remediation tickets.
+      </p>
+      <div className="store-actions queue-bar">
+        {queueCounts ? (
+          <div className="queue-pills" aria-label="Remediation queue summary">
+            <span className="queue-label">Queues:</span>
+            <Link
+              className={queueCounts.overdue > 0 ? 'queue-pill queue-pill-urgent' : 'queue-pill'}
+              to="/tickets"
+              state={{ tab: 'overdue' }}
+            >
+              {queueCounts.overdue} overdue
+            </Link>
+            <Link
+              className={queueCounts.awaiting > 0 ? 'queue-pill queue-pill-pending' : 'queue-pill'}
+              to="/tickets"
+              state={{ tab: 'awaiting' }}
+            >
+              {queueCounts.awaiting} awaiting review
+            </Link>
+            <Link
+              className="queue-pill"
+              to="/tickets"
+              state={{ tab: 'followUps' }}
+            >
+              {queueCounts.followUps} {queueCounts.followUps === 1 ? 'follow-up' : 'follow-ups'}
+            </Link>
+          </div>
+        ) : null}
       </div>
       {location.state?.storeSelectionRequired ? (
         <p className="alert" role="alert">
@@ -70,29 +158,43 @@ export function InspectorHome() {
       {stores.status === 'ready' && stores.items.length > 0 ? (
         <div className="field store-search">
           <label htmlFor="store-search">Search stores by name</label>
-          <input
-            id="store-search"
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Enter a store name"
-          />
+          <div className="search-row">
+            <input
+              id="store-search"
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Enter a store name or address"
+            />
+            {query ? (
+              <button type="button" className="text-button" onClick={() => setQuery('')}>
+                Clear
+              </button>
+            ) : null}
+          </div>
         </div>
       ) : null}
       {stores.status === 'ready' && visibleStores.length === 0 && normalizedQuery !== '' ? (
         <p className="lede" role="status">No stores found</p>
       ) : null}
       {stores.status === 'ready' && visibleStores.length > 0 ? (
-        <ul className="store-list" aria-label="Stores">
-          {visibleStores.map((store) => (
-            <li key={store.id}>
-              <Link className="store-card" to={`/stores/${store.id}`}>
-                <span className="store-name">{store.name}</span>
-                <span className="store-address">{store.address}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <>
+          <p className="store-count">
+            {normalizedQuery
+              ? `Showing ${visibleStores.length} of ${stores.items.length} ${stores.items.length === 1 ? 'store' : 'stores'}`
+              : `${stores.items.length} ${stores.items.length === 1 ? 'store' : 'stores'}`}
+          </p>
+          <ul className="store-list" aria-label="Stores">
+            {visibleStores.map((store) => (
+              <li key={store.id}>
+                <Link className="store-card" to={`/stores/${store.id}`}>
+                  <span className="store-name">{store.name}</span>
+                  <span className="store-address">{store.address}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
       ) : null}
     </HomeShell>
   )
@@ -132,6 +234,13 @@ export function StoreDetails() {
             </Link>
             <Link className="action-link secondary-action" to={`/stores/${store.id}/inspections`}>
               View inspection history
+            </Link>
+            <Link
+              className="action-link secondary-action"
+              to="/tickets"
+              state={{ storeName: store.name }}
+            >
+              View remediation tickets
             </Link>
           </div>
         </>

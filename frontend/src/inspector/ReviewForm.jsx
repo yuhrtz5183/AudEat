@@ -47,6 +47,7 @@ export default function ReviewForm({ ticketId, onReviewed }) {
   const [pending, setPending] = useState(false)
   const alertRef = useRef(null)
   const today = new Date().toISOString().slice(0, 10)
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
 
   useEffect(() => {
     if (formError) alertRef.current?.focus()
@@ -89,9 +90,9 @@ export default function ReviewForm({ ticketId, onReviewed }) {
     <form className="review-form" onSubmit={onSubmit} noValidate>
       <fieldset className={errors.decision ? 'invalid' : undefined}>
         <legend>Decision</legend>
-        <div className="choice-row">
+        <div className="decision-grid">
           {DECISIONS.map((option) => (
-            <label key={option.value} className="choice">
+            <label key={option.value} className="decision-card">
               <input
                 id={option.value === 'approved' ? 'review-decision' : undefined}
                 type="radio"
@@ -103,7 +104,7 @@ export default function ReviewForm({ ticketId, onReviewed }) {
                   setErrors(({ decision: _cleared, ...rest }) => rest)
                 }}
               />
-              {option.label}
+              <span className="decision-label">{option.label}</span>
             </label>
           ))}
         </div>
@@ -133,6 +134,7 @@ export default function ReviewForm({ ticketId, onReviewed }) {
           <input
             id="review-followUpDate"
             type="date"
+            min={tomorrow}
             value={followUpDate}
             onChange={(event) => {
               setFollowUpDate(event.target.value)
