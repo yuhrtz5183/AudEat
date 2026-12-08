@@ -48,12 +48,6 @@ select {
   flex-direction: column;
 }
 
-.auth-shell .home-bar {
-  background: rgba(255, 255, 255, 0.96);
-  min-height: 70px;
-  padding: 0 24px;
-}
-
 .auth-main {
   flex: 1;
   display: flex;
@@ -390,11 +384,17 @@ select {
 }
 
 .home-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px 20px;
+  min-height: 70px;
+  padding: 0 24px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
 }
 
