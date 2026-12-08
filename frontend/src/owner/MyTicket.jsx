@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { fetchMyTicket } from '../api/owner.js'
 import Photo from '../components/Photo.jsx'
 import { HomeShell } from '../home/Home.jsx'
-import { ACTION_REQUIRED, rejectionReason, ticketStatusLabel } from '../remediation/labels.js'
+import { rejectionReason, ticketStatusLabel } from '../remediation/labels.js'
 import { formatDate, formatInstantDate } from './dates.js'
 import EvidenceForm, { acceptsEvidence } from './EvidenceForm.jsx'
 import { TicketDeadline, TicketStatus } from './TicketStatus.jsx'
@@ -153,20 +153,12 @@ function NextAction({ ticket }) {
 }
 
 function TicketDetails({ ticket, onEvidenceSent, onReload }) {
-  const reason = ticket.status === 'rejected' ? rejectionReason(ticket) : null
   // Scheduled follow-ups show as the follow-up date; only completed ones have a result.
   const followUps = ticket.followUps.filter((followUp) => followUp.status === 'submitted')
 
   return (
     <>
       <NextAction ticket={ticket} />
-      {ticket.status === 'rejected' ? (
-        <p className="alert action-required">
-          {ACTION_REQUIRED}
-          {reason ?? 'the inspector rejected the remediation.'}
-        </p>
-      ) : null}
-
       <section className="ticket-section" aria-labelledby="issue-heading">
         <h2 id="issue-heading">Flagged issue</h2>
         <p className="ticket-issue">{ticket.issue.requirement}</p>
@@ -251,6 +243,7 @@ function TicketDetails({ ticket, onEvidenceSent, onReload }) {
 // and deadline (AC 4.2), and while the ticket waits for evidence, the form to send it (US 5).
 export default function MyTicket() {
   const { ticketId } = useParams()
+  const location = useLocation()
   const { status, ticket, retry, replace, refresh } = useMyTicket(ticketId)
   // The confirmation belongs to the ticket it was sent for.
   const [sent, setSent] = useState(null)
@@ -269,6 +262,14 @@ export default function MyTicket() {
     // Same after a reload: the form is usually gone, so say what the ticket's status is now.
     if (reloaded !== null) reloadedRef.current?.focus()
   }, [reloaded])
+
+  useEffect(() => {
+    if (status !== 'ready' || location.hash !== '#evidence-form-heading') return
+    const heading = document.getElementById('evidence-form-heading')
+    if (!heading) return
+    heading.focus({ preventScroll: true })
+    heading.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [status, ticket, location.hash])
 
   function onEvidenceSent(updated) {
     replace(updated)

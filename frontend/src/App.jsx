@@ -10,6 +10,7 @@ import ReviewQueue from './inspector/ReviewQueue.jsx'
 import StartInspection from './inspector/StartInspection.jsx'
 import TicketPage from './inspector/TicketPage.jsx'
 import MyInspections from './owner/MyInspections.jsx'
+import MyInspection from './owner/MyInspection.jsx'
 import MyTicket from './owner/MyTicket.jsx'
 import MyTickets from './owner/MyTickets.jsx'
 import OwnerHome from './owner/OwnerHome.jsx'
@@ -42,6 +43,7 @@ export default function App() {
           <Route path="/my-store/tickets" element={<MyTickets />} />
           <Route path="/my-store/tickets/:ticketId" element={<MyTicket />} />
           <Route path="/my-store/inspections" element={<MyInspections />} />
+          <Route path="/my-store/inspections/:inspectionId" element={<MyInspection />} />
         </Route>
         <Route path="*" element={<Fallback />} />
       </Routes>

@@ -35,24 +35,36 @@ export function violationsText(count) {
 }
 
 function InspectionRow({ inspection }) {
+  const outcome = inspection.followUp
+    ? inspection.violationCount === 0
+      ? 'Issue fixed'
+      : 'Issue still flagged'
+    : inspection.violationCount === 0
+      ? 'Passed'
+      : 'Needs attention'
   return (
-    <li className="ticket-card">
+    <li className="ticket-card owner-history-card">
+      <Link className="owner-history-link" to={`/my-store/inspections/${inspection.id}`} aria-label={`View inspection from ${formatDate(inspection.inspectionDate)}`}>
       <div className="history-card-top">
-        <span className="store-name">
+        <strong className="store-name">
           <time dateTime={inspection.inspectionDate}>{formatDate(inspection.inspectionDate)}</time>
-        </span>
+        </strong>
         <span
           className={
             inspection.violationCount === 0 ? 'badge badge-compliant' : 'badge badge-flagged'
           }
         >
-          {violationsText(inspection.violationCount)}
+          {outcome}
         </span>
         {inspection.followUp ? (
-          <span className="badge history-badge">Follow-up inspection</span>
+          <span className="history-kind">Follow-up</span>
         ) : null}
       </div>
-      <span className="store-address">Inspector: {inspection.inspectorName}</span>
+      <span className="owner-history-meta">
+        Inspected by {inspection.inspectorName}<span aria-hidden="true"> · </span>{violationsText(inspection.violationCount)}
+      </span>
+      <span className="owner-history-arrow" aria-hidden="true">→</span>
+      </Link>
     </li>
   )
 }
@@ -79,8 +91,7 @@ export default function MyInspections() {
       {status === 'ready' && inspections.length > 0 ? (
         <>
           <p className="store-count">
-            {inspections.length} {inspections.length === 1 ? 'inspection' : 'inspections'} · Newest
-            first
+            {inspections.length} {inspections.length === 1 ? 'inspection' : 'inspections'}
           </p>
           <ul className="ticket-list" aria-label="Inspections">
             {inspections.map((inspection) => (
