@@ -1851,3 +1851,66 @@ select {
     grid-template-columns: 1fr;
   }
 }
+
+/* Store details overview card */
+.store-overview-card {
+  margin-top: 12px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.store-overview-card > .store-address {
+  margin: 0;
+}
+
+.store-ticket-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.recent-inspection-card {
+  gap: 4px;
+}
+
+.recent-inspection-card .history-badge {
+  align-self: flex-start;
+  margin-left: 0;
+}
+
+.store-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.store-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fbf9f5;
+}
+
+.store-stat-label {
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.store-stat-value {
+  font-size: 0.96rem;
+  font-weight: 600;
+}
+
+@media (max-width: 560px) {
+  .store-stats {
+    grid-template-columns: 1fr;
+  }
+}

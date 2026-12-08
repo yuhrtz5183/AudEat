@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Navigate, useLocation, useParams } from 'react-router'
-import { fetchTickets } from '../api/inspector.js'
+import { fetchStoreInspections, fetchTickets } from '../api/inspector.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { ROLE_HOME } from '../auth/roles.js'
 import { useStores } from '../auth/useStores.js'
+import { formatDate } from '../owner/dates.js'
+import { violationsText } from '../owner/MyInspections.jsx'
 
 // The inspector's store pages (US 14), plus the shell every signed-in page uses.
 const STORE_SELECTION_REQUIRED = 'Select a store before starting an inspection.'
@@ -200,10 +202,40 @@ export function InspectorHome() {
   )
 }
 
+function useStoreOverview(storeId, enabled) {
+  const [overview, setOverview] = useState(null)
+
+  useEffect(() => {
+    if (!enabled) return undefined
+    let active = true
+    Promise.all([
+      fetchStoreInspections(storeId).catch(() => []),
+      fetchTickets('overdue').catch(() => []),
+      fetchTickets('awaiting_review').catch(() => []),
+      fetchTickets('follow_up_scheduled').catch(() => []),
+    ]).then(([inspections, overdue, awaiting, followUps]) => {
+      if (!active) return
+      const forStore = (list) => list.filter((ticket) => String(ticket.storeId) === String(storeId))
+      setOverview({
+        inspections,
+        overdueCount: forStore(overdue).length,
+        awaitingCount: forStore(awaiting).length,
+        followUpCount: forStore(followUps).length,
+      })
+    })
+    return () => {
+      active = false
+    }
+  }, [storeId, enabled])
+
+  return overview
+}
+
 export function StoreDetails() {
   const { storeId } = useParams()
   const stores = useStores(true)
   const store = stores.items.find((item) => String(item.id) === storeId)
+  const overview = useStoreOverview(storeId, Boolean(store))
 
   if (stores.status === 'ready' && !store) {
     return (
@@ -213,6 +245,18 @@ export function StoreDetails() {
       </HomeShell>
     )
   }
+
+  const latest = overview?.inspections?.[0] ?? null
+  const recentInspections = overview?.inspections?.slice(0, 3) ?? []
+  const activeTicketParts = overview
+    ? [
+        overview.overdueCount > 0 ? `${overview.overdueCount} overdue` : null,
+        overview.awaitingCount > 0 ? `${overview.awaitingCount} awaiting review` : null,
+        overview.followUpCount > 0
+          ? `${overview.followUpCount} ${overview.followUpCount === 1 ? 'follow-up' : 'follow-ups'}`
+          : null,
+      ].filter(Boolean)
+    : []
 
   return (
     <HomeShell title={store?.name ?? 'Store details'}>
@@ -227,22 +271,101 @@ export function StoreDetails() {
       ) : null}
       {store ? (
         <>
-          <p className="store-address">{store.address}</p>
-          <div className="store-actions">
-            <Link className="action-link" to={`/stores/${store.id}/inspections/new`}>
-              Start an inspection
-            </Link>
-            <Link className="action-link secondary-action" to={`/stores/${store.id}/inspections`}>
-              View inspection history
-            </Link>
-            <Link
-              className="action-link secondary-action"
-              to="/tickets"
-              state={{ storeName: store.name }}
-            >
-              View remediation tickets
-            </Link>
+          <div className="store-overview-card">
+            <p className="store-address">{store.address}</p>
+            {overview ? (
+              <div className="store-stats">
+                <div className="store-stat">
+                  <span className="store-stat-label">Last inspection</span>
+                  <strong className="store-stat-value">
+                    {latest
+                      ? `${formatDate(latest.inspectionDate)} · ${violationsText(latest.violationCount)}`
+                      : 'No inspections yet'}
+                  </strong>
+                </div>
+                <div className="store-stat">
+                  <span className="store-stat-label">Active tickets</span>
+                  {activeTicketParts.length > 0 ? (
+                    <div className="store-ticket-pills">
+                      {overview.overdueCount > 0 ? (
+                        <Link
+                          className="queue-pill queue-pill-urgent"
+                          to="/tickets"
+                          state={{ storeName: store.name, tab: 'overdue' }}
+                        >
+                          {overview.overdueCount} overdue
+                        </Link>
+                      ) : null}
+                      {overview.awaitingCount > 0 ? (
+                        <Link
+                          className="queue-pill queue-pill-pending"
+                          to="/tickets"
+                          state={{ storeName: store.name, tab: 'awaiting' }}
+                        >
+                          {overview.awaitingCount} awaiting review
+                        </Link>
+                      ) : null}
+                      {overview.followUpCount > 0 ? (
+                        <Link
+                          className="queue-pill"
+                          to="/tickets"
+                          state={{ storeName: store.name, tab: 'followUps' }}
+                        >
+                          {overview.followUpCount}{' '}
+                          {overview.followUpCount === 1 ? 'follow-up' : 'follow-ups'}
+                        </Link>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <strong className="store-stat-value">No active tickets</strong>
+                  )}
+                </div>
+              </div>
+            ) : null}
+            <div className="store-actions">
+              <Link className="action-link" to={`/stores/${store.id}/inspections/new`}>
+                Start an inspection
+              </Link>
+              <Link className="action-link secondary-action" to={`/stores/${store.id}/inspections`}>
+                View inspection history
+              </Link>
+              <Link
+                className="action-link secondary-action"
+                to="/tickets"
+                state={{ storeName: store.name }}
+              >
+                View remediation tickets
+              </Link>
+            </div>
           </div>
+
+          {recentInspections.length > 0 ? (
+            <section className="ticket-section" aria-labelledby="recent-inspections-heading">
+              <h2 id="recent-inspections-heading">Recent inspections</h2>
+              <ul className="ticket-list" aria-label="Recent inspections">
+                {recentInspections.map((inspection) => (
+                  <li key={inspection.id}>
+                    <Link
+                      className="store-card recent-inspection-card"
+                      to={`/inspections/${inspection.id}`}
+                    >
+                      <span className="store-name">
+                        <time dateTime={inspection.inspectionDate}>
+                          {formatDate(inspection.inspectionDate)}
+                        </time>
+                        {' · '}
+                        {violationsText(inspection.violationCount)}
+                      </span>
+                      {inspection.followUp ? (
+                        <span className="badge history-badge">Follow-up inspection</span>
+                      ) : null}
+                      <span className="store-address">Inspector: {inspection.inspectorName}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
         </>
       ) : null}
       <Link className="text-button back-link" to="/stores">Back to stores</Link>
