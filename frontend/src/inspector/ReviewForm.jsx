@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../api/client.js'
 import { reviewTicket } from '../api/inspector.js'
+import { LAST_DATE, localToday } from '../owner/dates.js'
 
 const DECISIONS = [
   { value: 'approved', label: 'Approve' },
@@ -46,7 +47,7 @@ export default function ReviewForm({ ticketId, onReviewed }) {
   const [formError, setFormError] = useState(null)
   const [pending, setPending] = useState(false)
   const alertRef = useRef(null)
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
 
   useEffect(() => {
     if (formError) alertRef.current?.focus()
@@ -133,6 +134,7 @@ export default function ReviewForm({ ticketId, onReviewed }) {
           <input
             id="review-followUpDate"
             type="date"
+            max={LAST_DATE}
             value={followUpDate}
             onChange={(event) => {
               setFollowUpDate(event.target.value)
