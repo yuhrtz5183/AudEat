@@ -184,6 +184,41 @@ class CreateInspectionApiTest {
   }
 
   @Test
+  @DisplayName("AC 7.3: an unfixed follow-up reopens its ticket and cannot get a second one")
+  void unfixedFollowUpKeepsItsTicket() throws Exception {
+    Store bluePlate = testData.store("Blue Plate Diner");
+    InspectionResult issue = result(testData.submittedInspection(bluePlate, inspector, 4), 4);
+    RemediationTicket ticket =
+        testData.ticket(issue, TicketStatus.FOLLOW_UP_SCHEDULED, LocalDate.now(clock).plusDays(1));
+    Inspection followUp =
+        inspections.findWithResultsById(
+                inspections.findByFollowUpOfIdInOrderByIdAsc(List.of(issue.getId())).get(0).getId())
+            .orElseThrow();
+    long lineId = followUp.getResults().get(0).getId();
+
+    mark(inspector, lineId, false, "Still not fixed.").andExpect(status().isOk());
+    submit(inspector, followUp.getId())
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.followUpOfTicketId").value(ticket.getId().intValue()))
+        .andExpect(jsonPath("$.results[0].compliant").value(false));
+    as(inspector, get("/api/tickets/{id}", ticket.getId()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("rejected"));
+
+    String body =
+        "{\"requiredRemediation\":\"Fix it again.\",\"deadline\":\"" + LocalDate.now(clock) + "\"}";
+    as(inspector,
+            post("/api/results/{id}/ticket", lineId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.message").value("This issue already has a remediation ticket."));
+    as(testData.owner("Blue Plate Diner"), get("/api/my-store/tickets"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1));
+  }
+
+  @Test
   @DisplayName("AC 2.1: marking a requirement non-compliant flags it and saves a comment")
   void flagIssueWithComment() throws Exception {
     MvcResult created = start(inspector, harbor.getId()).andExpect(status().isCreated()).andReturn();

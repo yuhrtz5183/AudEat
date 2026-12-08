@@ -8,6 +8,7 @@ import {
   inspectionOf,
   inspectionSummary,
   isEditableBy,
+  isFollowUp,
   notFound,
   nowInstant,
   recordFollowUpResult,
@@ -223,7 +224,8 @@ export const inspectorRoutes = [
       if (result.compliant !== false || inspection.status !== 'submitted') {
         throw conflict('Only a flagged issue on a submitted inspection can have a remediation ticket.')
       }
-      if (db.remediationTickets.some((ticket) => ticket.resultId === result.id)) {
+      // A follow-up re-checks an issue that already has a ticket.
+      if (isFollowUp(inspection) || db.remediationTickets.some((ticket) => ticket.resultId === result.id)) {
         throw conflict('This issue already has a remediation ticket.')
       }
 

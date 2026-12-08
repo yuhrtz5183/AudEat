@@ -34,7 +34,11 @@ function useInspection(inspectionId) {
     }
   }, [inspectionId, attempt])
 
-  return { ...state, retry: () => setAttempt((current) => current + 1) }
+  return {
+    ...state,
+    retry: () => setAttempt((current) => current + 1),
+    replace: (inspection) => setState({ status: 'ready', inspection }),
+  }
 }
 
 function mark(result) {
@@ -43,15 +47,15 @@ function mark(result) {
   return 'Not marked'
 }
 
-// A submitted inspection's checklist. A flagged issue without a ticket can get one (US 3).
+// A submitted inspection's checklist. A flagged issue without a ticket can get one (US 3). A
+// follow-up's issue already has one, so it links to that ticket instead (AC 7.3).
 export default function InspectionPage() {
   const { inspectionId } = useParams()
   const location = useLocation()
-  const { status, inspection: loaded, retry } = useInspection(inspectionId)
-  const [finished, setFinished] = useState(null)
-  const inspection = finished ?? loaded
+  const { status, inspection, retry, replace } = useInspection(inspectionId)
+  const [submitted, setSubmitted] = useState(false)
   const [createdId, setCreatedId] = useState(null)
-  const justSubmitted = finished !== null || location.state?.submitted === true
+  const justSubmitted = submitted || location.state?.submitted === true
 
   return (
     <HomeShell title={inspection?.storeName ?? (status === 'notFound' ? 'Inspection not found' : 'Inspection')}>
@@ -79,7 +83,13 @@ export default function InspectionPage() {
             <p className="notice" role="status">Ticket created. The store owner can see it.</p>
           ) : null}
           {inspection.status === 'draft' ? (
-            <ChecklistEditor inspection={inspection} onSubmitted={setFinished} />
+            <ChecklistEditor
+              inspection={inspection}
+              onSubmitted={(saved) => {
+                replace(saved)
+                setSubmitted(true)
+              }}
+            />
           ) : null}
           {inspection.status === 'draft' ? null : (
           <ul className="ticket-list" aria-label="Checklist">
@@ -134,7 +144,14 @@ export default function InspectionPage() {
                     </dl>
                   </div>
                 ) : null}
-                {result.compliant === false && !result.ticket ? (
+                {result.compliant === false && inspection.followUpOfTicketId ? (
+                  <p>
+                    <Link className="text-button" to={`/tickets/${inspection.followUpOfTicketId}`}>
+                      View the remediation ticket
+                    </Link>
+                  </p>
+                ) : null}
+                {result.compliant === false && !result.ticket && !inspection.followUpOfTicketId ? (
                   <div className="ticket-action-box">
                     <div className="ticket-action-header">
                       <span className="badge overdue-badge">Action needed</span>

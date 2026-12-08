@@ -383,6 +383,26 @@ describe('US 3 creating a ticket', () => {
     })
     expect(create(TODAY)).toMatchObject({ status: 201, body: { overdue: false, daysRemaining: 0 } })
   })
+
+  it('AC 7.3: refuses a second ticket from a follow-up that found the issue unfixed', () => {
+    const { backend, get } = setup()
+    const authorization = `Bearer ${MOCK_TOKENS.inspector}`
+    const ticket = get('inspector', '/api/tickets?status=follow_up_scheduled').body[0]
+    const followUp = get('inspector', `/api/inspections/${ticket.followUpInspectionId}`).body
+    const line = followUp.results[0]
+    backend.handle('PUT', `/api/results/${line.id}`, { compliant: false, comment: null }, { authorization })
+    backend.handle('POST', `/api/inspections/${followUp.id}/submit`, {}, { authorization })
+
+    expect(
+      backend.handle(
+        'POST',
+        `/api/results/${line.id}/ticket`,
+        { requiredRemediation: 'Fix it again.', deadline: TODAY },
+        { authorization },
+      ),
+    ).toEqual({ status: 409, body: { message: 'This issue already has a remediation ticket.' } })
+    expect(get('inspector', `/api/tickets/${ticket.id}`).body.status).toBe('rejected')
+  })
 })
 
 describe('authorization (AC 9.2, 15.2)', () => {

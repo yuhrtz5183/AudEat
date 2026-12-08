@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { MOCK_TOKENS } from '../../mock/seed.js'
 import { localToday } from '../owner/dates.js'
 import { renderApp, signInAs, stubApi } from '../test/renderApp.jsx'
 
@@ -72,5 +73,26 @@ describe('US 3 Create a remediation ticket', () => {
     await user.click(within(card).getByRole('button', { name: 'Create ticket' }))
 
     expect(await screen.findByRole('status')).toHaveTextContent('Ticket created.')
+  })
+
+  it('AC 3.1: shows the new ticket on a draft that was opened by its address and just submitted', async () => {
+    const { backend } = stubApi()
+    signInAs('inspector')
+    const authorization = `Bearer ${MOCK_TOKENS.inspector}`
+    const draft = backend.handle('POST', '/api/stores/3/inspections', {}, { authorization }).body
+    const { user } = renderApp(`/inspections/${draft.id}`)
+
+    const flagged = await screen.findAllByRole('radio', { name: 'Flagged' })
+    const compliant = screen.getAllByRole('radio', { name: 'Compliant' })
+    await user.click(flagged[0])
+    for (const choice of compliant.slice(1)) await user.click(choice)
+    await user.click(screen.getByRole('button', { name: 'Submit inspection' }))
+
+    await user.type(await screen.findByLabelText('Required remediation'), REMEDIATION)
+    await user.type(screen.getByLabelText('Deadline'), '2099-06-01')
+    await user.click(screen.getByRole('button', { name: 'Create ticket' }))
+
+    expect(await screen.findByText(/Ticket due/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Creat/ })).not.toBeInTheDocument()
   })
 })

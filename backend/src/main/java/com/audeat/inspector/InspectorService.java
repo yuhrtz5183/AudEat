@@ -276,7 +276,8 @@ public class InspectorService {
     if (!result.isFlagged() || inspection.getStatus() != InspectionStatus.SUBMITTED) {
       throw new Conflict(NOT_A_FLAGGED_ISSUE);
     }
-    if (tickets.existsByResultId(resultId)) {
+    // A follow-up re-checks an issue whose own ticket is open again when it is still not fixed.
+    if (inspection.isFollowUp() || tickets.existsByResultId(resultId)) {
       throw new Conflict(ALREADY_HAS_TICKET);
     }
 
