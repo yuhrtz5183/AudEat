@@ -2200,3 +2200,10 @@ select {
   font-weight: 560;
   color: var(--forest);
 }
+
+.history-card-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
