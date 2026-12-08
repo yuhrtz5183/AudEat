@@ -90,23 +90,6 @@ describe('inspector store selection (US 14)', () => {
     expect(fetch.mock.calls.some(([url]) => new URL(url, 'http://localhost').pathname.includes('inspection'))).toBe(false)
   })
 
-  it('shows remediation queue counts on /stores and opens the selected queue tab', async () => {
-    stubApi()
-    signInAs('inspector')
-    const { user } = renderApp('/stores')
-
-    const awaitingLink = await screen.findByRole('link', { name: /1 awaiting review/i })
-    await user.click(awaitingLink)
-
-    expect(screen.getByTestId('location')).toHaveTextContent('/tickets')
-    expect(await screen.findByRole('tab', { name: /Awaiting review \(1\)/ })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    )
-    expect(screen.getByRole('list', { name: 'Tickets awaiting review' })).toBeInTheDocument()
-    expect(screen.queryByRole('list', { name: 'Overdue tickets' })).not.toBeInTheDocument()
-  })
-
   it('filters stores by address and clears the search', async () => {
     signInInspector()
     const { user } = renderApp('/stores')

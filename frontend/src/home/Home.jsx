@@ -65,39 +65,9 @@ export function HomeShell({ title, children }) {
   )
 }
 
-function useQueueCounts() {
-  const [counts, setCounts] = useState(null)
-
-  useEffect(() => {
-    let active = true
-    Promise.all([
-      fetchTickets('overdue'),
-      fetchTickets('awaiting_review'),
-      fetchTickets('follow_up_scheduled'),
-    ]).then(
-      ([overdue, awaiting, followUps]) => {
-        if (active) {
-          setCounts({
-            overdue: overdue.length,
-            awaiting: awaiting.length,
-            followUps: followUps.length,
-          })
-        }
-      },
-      () => {},
-    )
-    return () => {
-      active = false
-    }
-  }, [])
-
-  return counts
-}
-
 // Inspectors land on the store list (AC 13.1). Selecting and searching stores is US 14.
 export function InspectorHome() {
   const stores = useStores(true)
-  const queueCounts = useQueueCounts()
   const location = useLocation()
   const [query, setQuery] = useState('')
   const normalizedQuery = query.trim().toLocaleLowerCase()
@@ -112,34 +82,6 @@ export function InspectorHome() {
       <p className="lede">
         Select a store to start an inspection, view history, or check its remediation tickets.
       </p>
-      <div className="store-actions queue-bar">
-        {queueCounts ? (
-          <div className="queue-pills" aria-label="Remediation queue summary">
-            <span className="queue-label">Queues:</span>
-            <Link
-              className={queueCounts.overdue > 0 ? 'queue-pill queue-pill-urgent' : 'queue-pill'}
-              to="/tickets"
-              state={{ tab: 'overdue' }}
-            >
-              {queueCounts.overdue} overdue
-            </Link>
-            <Link
-              className={queueCounts.awaiting > 0 ? 'queue-pill queue-pill-pending' : 'queue-pill'}
-              to="/tickets"
-              state={{ tab: 'awaiting' }}
-            >
-              {queueCounts.awaiting} awaiting review
-            </Link>
-            <Link
-              className="queue-pill"
-              to="/tickets"
-              state={{ tab: 'followUps' }}
-            >
-              {queueCounts.followUps} {queueCounts.followUps === 1 ? 'follow-up' : 'follow-ups'}
-            </Link>
-          </div>
-        ) : null}
-      </div>
       {location.state?.storeSelectionRequired ? (
         <p className="alert" role="alert">
           {STORE_SELECTION_REQUIRED}
