@@ -53,7 +53,7 @@ function useTicket(ticketId) {
 }
 
 function Photos({ ids, label, empty }) {
-  if (ids.length === 0) return <p className="lede">{empty}</p>
+  if (ids.length === 0) return empty ? <p className="lede">{empty}</p> : null
   return (
     <ul className="photo-list" aria-label={label}>
       {ids.map((id, index) => (
@@ -113,24 +113,6 @@ export default function TicketPage() {
             <p className="ticket-issue">{ticket.issue.requirement}</p>
             <dl className="ticket-facts">
               <div>
-                <dt>Store</dt>
-                <dd>
-                  {ticket.storeId ? (
-                    <Link className="store-link" to={`/stores/${ticket.storeId}`}>
-                      {ticket.storeName}
-                    </Link>
-                  ) : (
-                    ticket.storeName
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>Status</dt>
-                <dd>
-                  <TicketStatus ticket={ticket} />
-                </dd>
-              </div>
-              <div>
                 <dt>Deadline</dt>
                 <dd>
                   <TicketDeadline ticket={ticket} />
@@ -152,8 +134,13 @@ export default function TicketPage() {
                 </div>
               )}
             </dl>
-            {ticket.issue.comment ? <p>{ticket.issue.comment}</p> : null}
-            <Photos ids={ticket.issue.photoIds} label="Issue photo" empty="No photos were taken of this issue." />
+            {ticket.issue.comment ? (
+              <div className="inspector-comment-box">
+                <span className="comment-label">Inspector note</span>
+                <p className="comment-text">{ticket.issue.comment}</p>
+              </div>
+            ) : null}
+            <Photos ids={ticket.issue.photoIds} label="Issue photo" />
           </section>
 
           <section className="ticket-section" aria-labelledby="evidence-heading">
@@ -206,10 +193,10 @@ export default function TicketPage() {
           ) : null}
 
           {ticket.status === 'awaiting_review' ? (
-            <ReviewForm ticketId={ticket.id} onReviewed={onReviewed} />
-          ) : recorded ? null : (
-            <p className="lede">This ticket's status is {ticketStatusLabel(ticket)}.</p>
-          )}
+            <section className="ticket-section" aria-label="Review decision">
+              <ReviewForm ticketId={ticket.id} onReviewed={onReviewed} />
+            </section>
+          ) : null}
         </>
       ) : null}
       <Link className="text-button back-link" to="/tickets">Back to remediation tickets</Link>

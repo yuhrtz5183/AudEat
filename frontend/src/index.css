@@ -1067,6 +1067,27 @@ select {
   line-height: 1.45;
 }
 
+.ticket-section {
+  margin-top: 20px;
+  padding: 20px 22px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.ticket-section h2 {
+  margin-top: 0;
+}
+
+.ticket-section .ticket-facts div {
+  grid-template-columns: 165px 1fr;
+  gap: 16px;
+}
+
+.ticket-section .ticket-card {
+  background: var(--paper);
+}
+
 .remediation-box {
   margin-top: 14px;
   padding: 14px 16px;
