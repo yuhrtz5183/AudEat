@@ -359,6 +359,32 @@ describe('I8 ticket queues', () => {
   })
 })
 
+describe('US 3 creating a ticket', () => {
+  it('AC 3.1: refuses a deadline before today and accepts today, as the backend does', () => {
+    const { backend } = setup()
+    const authorization = `Bearer ${MOCK_TOKENS.inspector}`
+    const issue = backend.db.inspectionResults.find(
+      (result) =>
+        result.compliant === false &&
+        backend.db.inspections.find((row) => row.id === result.inspectionId).status === 'submitted' &&
+        !backend.db.remediationTickets.some((ticket) => ticket.resultId === result.id),
+    )
+    const create = (deadline) =>
+      backend.handle(
+        'POST',
+        `/api/results/${issue.id}/ticket`,
+        { requiredRemediation: 'Fix it.', deadline },
+        { authorization },
+      )
+
+    expect(create('2026-11-01')).toEqual({
+      status: 400,
+      body: { errors: { deadline: 'The deadline must be today or later.' } },
+    })
+    expect(create(TODAY)).toMatchObject({ status: 201, body: { overdue: false, daysRemaining: 0 } })
+  })
+})
+
 describe('authorization (AC 9.2, 15.2)', () => {
   const forbidden = { status: 403, body: { message: 'You are not authorized to view this page.' } }
 

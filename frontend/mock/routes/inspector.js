@@ -232,6 +232,7 @@ export const inspectorRoutes = [
       if (!text) errors.requiredRemediation = 'Describe the required remediation.'
       else if (text.length > 1000) errors.requiredRemediation = 'Use 1000 characters or fewer.'
       if (!body?.deadline) errors.deadline = 'A deadline is required.'
+      else if (body.deadline < today) errors.deadline = 'The deadline must be today or later.'
       if (Object.keys(errors).length > 0) throw new HttpError(400, { errors })
 
       const ticket = db.insert('remediationTickets', {

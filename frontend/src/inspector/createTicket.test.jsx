@@ -5,9 +5,9 @@ import { renderApp, signInAs, stubApi } from '../test/renderApp.jsx'
 const REMEDIATION = 'Require hair restraints on every shift.'
 
 function openSixViolationInspection() {
-  stubApi()
+  const { fetch } = stubApi()
   signInAs('inspector')
-  return renderApp('/stores/1/inspections')
+  return { ...renderApp('/stores/1/inspections'), fetch }
 }
 
 describe('US 3 Create a remediation ticket', () => {
@@ -41,5 +41,22 @@ describe('US 3 Create a remediation ticket', () => {
 
     expect(within(card).getByText('A deadline is required.')).toBeInTheDocument()
     expect(within(card).getByRole('button', { name: 'Create ticket' })).toBeInTheDocument()
+  })
+
+  it('AC 3.1: a deadline in the past is not valid and does not create the ticket', async () => {
+    const { user, fetch } = openSixViolationInspection()
+
+    await user.click(await screen.findByRole('link', { name: /6 violations/ }))
+    const issue = await screen.findByText('Food handlers wear clean clothing and hair restraints.')
+    const card = issue.closest('li')
+    await user.type(within(card).getByLabelText('Required remediation'), REMEDIATION)
+    await user.type(within(card).getByLabelText('Deadline'), '2020-01-01')
+    await user.click(within(card).getByRole('button', { name: 'Create ticket' }))
+
+    expect(within(card).getByLabelText('Deadline')).toHaveAccessibleDescription(
+      'The deadline must be today or later.',
+    )
+    expect(within(card).getByLabelText('Deadline')).toHaveFocus()
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith('/ticket'))).toHaveLength(0)
   })
 })

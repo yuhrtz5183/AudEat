@@ -264,8 +264,9 @@ public class InspectorService {
 
   /**
    * AC 3.1, 3.2. The checks run in this order: 404, then 409 when the result cannot take a ticket,
-   * then the 400 field errors. A duplicate create, including one that races the unique constraint,
-   * is a 409 and saves nothing.
+   * then the 400 field errors. A deadline of today is allowed (AC 11.3), a past one is not, because
+   * the ticket would be overdue before the owner could see it. A duplicate create, including one
+   * that races the unique constraint, is a 409 and saves nothing.
    */
   @Transactional
   public TicketDetailResponse createTicket(long resultId, CreateTicketRequest request) {
@@ -290,6 +291,8 @@ public class InspectorService {
       errors.put("deadline", "A deadline is required.");
     } else if (request.deadline().isAfter(InputRules.LAST_DATE)) {
       errors.put("deadline", "Enter a valid date.");
+    } else if (request.deadline().isBefore(LocalDate.now(clock))) {
+      errors.put("deadline", "The deadline must be today or later.");
     }
     if (!errors.isEmpty()) {
       throw new InvalidFields(errors);
