@@ -72,10 +72,12 @@ export default function InspectionPage() {
     if (result.compliant === null) return 3
     return 4
   }
+  // Creating the last missing ticket removes that filter, so show everything again.
+  const activeFilter = filter === 'needsTicket' && needsTicketCount === 0 ? 'all' : filter
   const filteredResults =
-    filter === 'flagged'
+    activeFilter === 'flagged'
       ? results.filter((result) => result.compliant === false)
-      : filter === 'needsTicket'
+      : activeFilter === 'needsTicket'
         ? results.filter(needsTicket)
         : results
   const visibleResults = [...filteredResults].sort((a, b) => urgencyRank(a) - urgencyRank(b))
@@ -98,7 +100,7 @@ export default function InspectionPage() {
             <time dateTime={inspection.inspectionDate}>{formatDate(inspection.inspectionDate)}</time>
             {' · '}
             {inspection.inspectorName}
-            {inspection.followUp ? (
+            {inspection.followUpOfTicketId ? (
               <>
                 {' '}
                 <span className="badge history-badge">Follow-up inspection</span>
@@ -135,16 +137,16 @@ export default function InspectionPage() {
                   <div className="queue-tabs inspection-filters" role="group" aria-label="Filter checklist">
                     <button
                       type="button"
-                      className={filter === 'all' ? 'queue-tab active' : 'queue-tab'}
-                      aria-pressed={filter === 'all'}
+                      className={activeFilter === 'all' ? 'queue-tab active' : 'queue-tab'}
+                      aria-pressed={activeFilter === 'all'}
                       onClick={() => setFilter('all')}
                     >
                       All ({results.length})
                     </button>
                     <button
                       type="button"
-                      className={filter === 'flagged' ? 'queue-tab active' : 'queue-tab'}
-                      aria-pressed={filter === 'flagged'}
+                      className={activeFilter === 'flagged' ? 'queue-tab active' : 'queue-tab'}
+                      aria-pressed={activeFilter === 'flagged'}
                       onClick={() => setFilter('flagged')}
                     >
                       Flagged ({flaggedCount})
@@ -152,8 +154,8 @@ export default function InspectionPage() {
                     {needsTicketCount > 0 ? (
                       <button
                         type="button"
-                        className={filter === 'needsTicket' ? 'queue-tab active' : 'queue-tab'}
-                        aria-pressed={filter === 'needsTicket'}
+                        className={activeFilter === 'needsTicket' ? 'queue-tab active' : 'queue-tab'}
+                        aria-pressed={activeFilter === 'needsTicket'}
                         onClick={() => setFilter('needsTicket')}
                       >
                         Needs ticket ({needsTicketCount})

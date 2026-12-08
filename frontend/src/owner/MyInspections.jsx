@@ -44,7 +44,7 @@ function InspectionRow({ inspection }) {
       : 'Needs attention'
   return (
     <li className="ticket-card owner-history-card">
-      <Link className="owner-history-link" to={`/my-store/inspections/${inspection.id}`} aria-label={`View inspection from ${formatDate(inspection.inspectionDate)}`}>
+      <Link className="owner-history-link" to={`/my-store/inspections/${inspection.id}`}>
       <div className="history-card-top">
         <strong className="store-name">
           <time dateTime={inspection.inspectionDate}>{formatDate(inspection.inspectionDate)}</time>
@@ -61,7 +61,7 @@ function InspectionRow({ inspection }) {
         ) : null}
       </div>
       <span className="owner-history-meta">
-        Inspected by {inspection.inspectorName}<span aria-hidden="true"> · </span>{violationsText(inspection.violationCount)}
+        Inspected by {inspection.inspectorName} · {violationsText(inspection.violationCount)}
       </span>
       <span className="owner-history-arrow" aria-hidden="true">→</span>
       </Link>

@@ -9,6 +9,8 @@ function lineError(errors, id) {
 
 /** Marks each requirement, adds comments and photos to flagged issues, then submits the draft (US 1, US 2). */
 export default function ChecklistEditor({ inspection, onSubmitted }) {
+  // Only a follow-up has the ticket of the issue it re-checks.
+  const isFollowUp = Boolean(inspection.followUpOfTicketId)
   const [lines, setLines] = useState(inspection.results)
   const [errors, setErrors] = useState({})
   const [photoErrors, setPhotoErrors] = useState({})
@@ -187,7 +189,7 @@ export default function ChecklistEditor({ inspection, onSubmitted }) {
 
   return (
     <form className="checklist-editor" onSubmit={onSubmit} noValidate>
-      {inspection.followUp ? (
+      {isFollowUp ? (
         <div className="follow-up-checklist-intro">
           <span className="review-step">Follow-up inspection</span>
           <h2>Check the flagged issue</h2>
@@ -202,7 +204,7 @@ export default function ChecklistEditor({ inspection, onSubmitted }) {
                 <strong>{inspection.storeName}</strong> ·{' '}
               </>
             ) : null}
-            <strong>{markedCount}</strong> of {lines.length} {inspection.followUp ? 'checks complete' : 'requirements marked'}
+            <strong>{markedCount}</strong> of {lines.length} {isFollowUp ? 'checks complete' : 'requirements marked'}
           </span>
           <div className="checklist-progress-actions">
             {saving ? <span className="checklist-saving">Saving…</span> : null}
@@ -223,9 +225,9 @@ export default function ChecklistEditor({ inspection, onSubmitted }) {
                 : 'ticket-card'
           return (
             <li key={line.id} className={cardClass}>
-              <fieldset>
+              <fieldset aria-labelledby={`requirement-${line.id}`}>
                 <div className="checklist-item-row">
-                  <legend className="ticket-issue">
+                  <legend id={`requirement-${line.id}`} className="ticket-issue">
                     {index + 1}. {line.requirement}
                   </legend>
                   <div className="mark-grid">
@@ -250,7 +252,7 @@ export default function ChecklistEditor({ inspection, onSubmitted }) {
                     </label>
                   </div>
                 </div>
-                {line.compliant === false || line.comment ? (
+                {line.compliant === false || line.comment != null || isFollowUp ? (
                   <div className="checklist-flagged-body">
                     <div className={errors.comment ? 'field invalid checklist-note' : 'field checklist-note'}>
                       <label htmlFor={`comment-${line.id}`}>Comment</label>
@@ -324,7 +326,7 @@ export default function ChecklistEditor({ inspection, onSubmitted }) {
             </span>
           </div>
         ) : (
-          <span className="lede">{inspection.followUp ? 'Mark every check to complete the follow-up.' : 'Mark every requirement to submit.'}</span>
+          <span className="lede">{isFollowUp ? 'Mark every check to complete the follow-up.' : 'Mark every requirement to submit.'}</span>
         )}
         <div className="checklist-footer-actions">
           {markedCount > 0 ? (
@@ -332,13 +334,15 @@ export default function ChecklistEditor({ inspection, onSubmitted }) {
               type="button"
               className="text-button reset-draft-btn"
               disabled={pending || saving}
+              // Keep focus in the comment: leaving it starts a save that would disable this button.
+              onMouseDown={(event) => event.preventDefault()}
               onClick={resetDraft}
             >
               Reset draft
             </button>
           ) : null}
           <button type="submit" className="submit" disabled={pending}>
-            {pending ? 'Submitting…' : inspection.followUp ? 'Complete follow-up inspection' : 'Submit inspection'}
+            {pending ? 'Submitting…' : isFollowUp ? 'Complete follow-up inspection' : 'Submit inspection'}
           </button>
         </div>
       </div>

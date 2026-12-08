@@ -269,7 +269,7 @@ export default function MyTicket() {
     if (!heading) return
     heading.focus({ preventScroll: true })
     heading.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [status, ticket, location.hash])
+  }, [status, location.hash])
 
   function onEvidenceSent(updated) {
     replace(updated)

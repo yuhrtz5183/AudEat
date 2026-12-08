@@ -31,7 +31,8 @@ function useMyTickets() {
 
 function TicketCard({ ticket }) {
   const needsAction = ticket.status === 'rejected'
-  const urgentDeadline = ticket.overdue || (ticket.daysRemaining !== null && ticket.daysRemaining <= 3)
+  // The API counts days past an approved ticket's deadline too, but nothing is due then.
+  const urgentDeadline = ticket.status !== 'approved' && (ticket.overdue || ticket.daysRemaining <= 3)
   return (
     <li className={`ticket-card owner-ticket-card${ticket.status === 'approved' ? ' owner-ticket-resolved' : ''}${needsAction ? ' owner-ticket-needs-action' : ''}`}>
       <div className="owner-ticket-heading">
@@ -114,7 +115,7 @@ export default function MyTickets() {
             {[
               ['all', 'All', tickets.length],
               ['open', 'Open', open.length],
-              ['needs-action', 'Needs action', needsAction.length],
+              ['needs-action', 'Further action', needsAction.length],
               ['resolved', 'Resolved', resolved.length],
             ].map(([value, label, count]) => (
               <button
@@ -136,7 +137,7 @@ export default function MyTickets() {
               ))}
             </ul>
           ) : showOpen ? (
-            <p className="ticket-count">{selectedFilter === 'needs-action' ? 'No tickets currently need action.' : 'No open remediation tickets.'}</p>
+            <p className="ticket-count">{selectedFilter === 'needs-action' ? 'No tickets were sent back for further action.' : 'No open remediation tickets.'}</p>
           ) : null}
           {showResolved && resolved.length > 0 ? (
             <section className="resolved-tickets" aria-labelledby="resolved-heading">
@@ -147,6 +148,9 @@ export default function MyTickets() {
                 ))}
               </ul>
             </section>
+          ) : null}
+          {selectedFilter === 'resolved' && resolved.length === 0 ? (
+            <p className="ticket-count">No resolved tickets.</p>
           ) : null}
         </>
       ) : null}

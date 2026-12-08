@@ -78,10 +78,11 @@ public class MyStoreController {
     return owner.submitEvidence(currentUser.ownerStoreId(jwt), ticketId, comment, files);
   }
 
-  /** A ticket id that is not a number names no ticket: the same 404 as a missing id. */
+  /** An id that is not a number names no record: the same 404 as a missing id. */
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
   @ResponseStatus(HttpStatus.NOT_FOUND)
-  ErrorResponse ticketIdNotANumber() {
-    return new ErrorResponse("Ticket not found.");
+  ErrorResponse idNotANumber(MethodArgumentTypeMismatchException e) {
+    return new ErrorResponse(
+        "inspectionId".equals(e.getName()) ? "Inspection not found." : "Ticket not found.");
   }
 }

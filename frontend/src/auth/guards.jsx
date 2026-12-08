@@ -21,5 +21,5 @@ export function GuestOnly() {
 
 export function Fallback() {
   const { user } = useAuth()
-  return <Navigate to={user ? ROLE_HOME[user.role] : '/'} replace />
+  return <Navigate to={user ? ROLE_HOME[user.role] : '/login'} replace />
 }

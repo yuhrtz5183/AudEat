@@ -5,7 +5,6 @@ import Photo from '../components/Photo.jsx'
 import { HomeShell } from '../home/Home.jsx'
 import { formatDate, formatInstantDate } from '../owner/dates.js'
 import { TicketDeadline, TicketStatus } from '../owner/TicketStatus.jsx'
-import { ticketStatusLabel } from '../remediation/labels.js'
 import ReviewForm from './ReviewForm.jsx'
 
 const DECISION_LABEL = {

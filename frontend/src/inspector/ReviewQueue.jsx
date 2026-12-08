@@ -4,24 +4,34 @@ import { fetchTickets } from '../api/inspector.js'
 import { HomeShell } from '../home/Home.jsx'
 import { TicketDeadline, TicketStatus } from '../owner/TicketStatus.jsx'
 
+const LOADING = { status: 'loading', open: [], overdue: [], awaiting: [], followUps: [] }
+
+function byDeadline(a, b) {
+  return a.deadline.localeCompare(b.deadline) || a.id - b.id
+}
+
 function useQueues() {
-  const [state, setState] = useState({ status: 'loading', open: [], overdue: [], awaiting: [], followUps: [] })
+  const [state, setState] = useState(LOADING)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
-    setState({ status: 'loading', open: [], overdue: [], awaiting: [], followUps: [] })
+    setState(LOADING)
     Promise.all([
       fetchTickets('open'),
+      fetchTickets('rejected'),
       fetchTickets('overdue'),
       fetchTickets('awaiting_review'),
       fetchTickets('follow_up_scheduled'),
     ]).then(
-      ([open, overdue, awaiting, followUps]) => {
-        if (active) setState({ status: 'ready', open, overdue, awaiting, followUps })
+      ([open, rejected, overdue, awaiting, followUps]) => {
+        if (!active) return
+        // Both wait for the owner. The card's status tells them apart.
+        const waitingForOwner = [...open, ...rejected].toSorted(byDeadline)
+        setState({ status: 'ready', open: waitingForOwner, overdue, awaiting, followUps })
       },
       () => {
-        if (active) setState({ status: 'error', open: [], overdue: [], awaiting: [], followUps: [] })
+        if (active) setState({ ...LOADING, status: 'error' })
       },
     )
     return () => {
@@ -122,7 +132,10 @@ export default function ReviewQueue() {
   const filteredOverdue = overdue.filter(matchesStore)
   const filteredAwaiting = awaiting.filter(matchesStore)
   const filteredFollowUps = followUps.filter(matchesStore)
-  const total = filteredOpen.length + filteredOverdue.length + filteredAwaiting.length + filteredFollowUps.length
+  // An overdue ticket can also be waiting for review or a follow-up. Count it once.
+  const total = new Set(
+    [...filteredOpen, ...filteredOverdue, ...filteredAwaiting, ...filteredFollowUps].map((ticket) => ticket.id),
+  ).size
 
   return (
     <HomeShell title="Remediation tickets">

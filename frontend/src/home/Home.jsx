@@ -151,20 +151,30 @@ function useStoreOverview(storeId, enabled) {
     if (!enabled) return undefined
     let active = true
     Promise.all([
-      fetchStoreInspections(storeId).catch(() => []),
-      fetchTickets('overdue').catch(() => []),
-      fetchTickets('awaiting_review').catch(() => []),
-      fetchTickets('follow_up_scheduled').catch(() => []),
-    ]).then(([inspections, overdue, awaiting, followUps]) => {
-      if (!active) return
-      const forStore = (list) => list.filter((ticket) => String(ticket.storeId) === String(storeId))
-      setOverview({
-        inspections,
-        overdueCount: forStore(overdue).length,
-        awaitingCount: forStore(awaiting).length,
-        followUpCount: forStore(followUps).length,
-      })
-    })
+      fetchStoreInspections(storeId),
+      fetchTickets('open'),
+      fetchTickets('rejected'),
+      fetchTickets('overdue'),
+      fetchTickets('awaiting_review'),
+      fetchTickets('follow_up_scheduled'),
+    ]).then(
+      ([inspections, open, rejected, overdue, awaiting, followUps]) => {
+        if (!active) return
+        const forStore = (list) => list.filter((ticket) => String(ticket.storeId) === String(storeId))
+        setOverview({
+          inspections,
+          overdueCount: forStore(overdue).length,
+          // Overdue tickets have their own count.
+          openCount: forStore([...open, ...rejected]).filter((ticket) => !ticket.overdue).length,
+          awaitingCount: forStore(awaiting).length,
+          followUpCount: forStore(followUps).length,
+        })
+      },
+      // Without all the lists, "No active tickets" could be false, so show no overview.
+      () => {
+        if (active) setOverview(null)
+      },
+    )
     return () => {
       active = false
     }
@@ -193,6 +203,7 @@ export function StoreDetails() {
   const activeTicketParts = overview
     ? [
         overview.overdueCount > 0 ? `${overview.overdueCount} overdue` : null,
+        overview.openCount > 0 ? `${overview.openCount} open` : null,
         overview.awaitingCount > 0 ? `${overview.awaitingCount} awaiting review` : null,
         overview.followUpCount > 0
           ? `${overview.followUpCount} ${overview.followUpCount === 1 ? 'follow-up' : 'follow-ups'}`
@@ -236,6 +247,15 @@ export function StoreDetails() {
                           state={{ storeName: store.name, tab: 'overdue' }}
                         >
                           {overview.overdueCount} overdue
+                        </Link>
+                      ) : null}
+                      {overview.openCount > 0 ? (
+                        <Link
+                          className="queue-pill"
+                          to="/tickets"
+                          state={{ storeName: store.name, tab: 'open' }}
+                        >
+                          {overview.openCount} open
                         </Link>
                       ) : null}
                       {overview.awaitingCount > 0 ? (

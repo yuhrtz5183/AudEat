@@ -30,6 +30,11 @@ function useMyStore() {
   return { ...state, retry: () => setAttempt((current) => current + 1) }
 }
 
+function openTicketsText(count) {
+  if (count === 0) return 'No open remediation tickets'
+  return `${count} open remediation ${count === 1 ? 'ticket' : 'tickets'}`
+}
+
 // Owners land on their store (US 15). RequireRole sends them here from inspector pages.
 export default function OwnerHome() {
   const { user } = useAuth()
@@ -42,7 +47,7 @@ export default function OwnerHome() {
     let active = true
     fetchMyInspections().then(
       (inspections) => { if (active) setLatestInspection(inspections[0] ?? false) },
-      () => { if (active) setLatestInspection(false) },
+      () => { if (active) setLatestInspection('error') },
     )
     return () => { active = false }
   }, [])
@@ -82,12 +87,13 @@ export default function OwnerHome() {
                 {store.address}
               </span>
             </div>
+            <p className="ticket-count">{openTicketsText(store.openTicketCount)}</p>
             <div className="owner-dashboard-metrics">
               <Link className={store.rejectedCount > 0 ? 'owner-metric owner-metric-alert' : 'owner-metric'} to={store.rejectedCount > 0 ? '/my-store/tickets?filter=needs-action' : '/my-store/tickets'}>
                 <span className="owner-metric-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none"><path d="M12 3 2.8 19h18.4L12 3Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M12 9v4m0 3h.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>
                 </span>
-                <span className="owner-metric-copy"><strong>{store.rejectedCount}</strong><span>{store.rejectedCount === 1 ? 'Ticket needs action' : 'Tickets need action'}</span></span>
+                <span className="owner-metric-copy"><strong>{store.rejectedCount}</strong><span>{store.rejectedCount === 1 ? 'Ticket needs further action' : 'Tickets need further action'}</span></span>
               </Link>
               <Link className="owner-metric" to="/my-store/tickets?filter=open">
                 <span className="owner-metric-icon" aria-hidden="true">
@@ -107,7 +113,9 @@ export default function OwnerHome() {
               </span>
               <div>
                 <span className="owner-recent-label">Recent inspection</span>
-                {latestInspection && latestInspection !== false ? (
+                {latestInspection === 'error' ? (
+                  <p>Couldn't load the recent inspection.</p>
+                ) : latestInspection ? (
                   <p>{formatDate(latestInspection.inspectionDate)} · {latestInspection.followUp ? 'Follow-up' : 'Routine'} · {latestInspection.violationCount === 0 ? 'No violations' : `${latestInspection.violationCount} ${latestInspection.violationCount === 1 ? 'violation' : 'violations'}`}</p>
                 ) : (
                   <p>{latestInspection === false ? 'No inspection history available.' : 'Loading recent inspection…'}</p>
