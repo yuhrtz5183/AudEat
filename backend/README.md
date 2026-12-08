@@ -49,7 +49,7 @@ store what a user typed, guided by the code it reaches. The targets are in
 
 | Target | Input | Checks |
 |---|---|---|
-| `ImageFilesFuzzTest#contentType` | Uploaded bytes | Only JPEG, PNG or WebP, decided by the signature alone |
+| `ImageFilesFuzzTest#contentType` | Uploaded bytes | Only JPEG, PNG or WebP, decided by the signature alone, and each real signature is accepted |
 | `ApiFuzzTest#register` | Names, email, password, store | 201 or 400; an accepted account keeps its names and can sign in |
 | `ApiFuzzTest#login` | Email, password | 400 or 401 |
 | `ApiFuzzTest#updateResult` | A checklist line's mark and note | 200 or 400; the note is saved as sent |
