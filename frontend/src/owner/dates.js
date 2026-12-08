@@ -8,9 +8,19 @@ export const LAST_DATE = '9999-12-31'
 
 /** Today in the user's time zone as 'YYYY-MM-DD'. `toISOString()` would give the UTC day. */
 export function localToday() {
-  const now = new Date()
+  return calendarDate(new Date())
+}
+
+/** Tomorrow in the user's time zone, also on the 23- and 25-hour days of a clock change. */
+export function localTomorrow() {
+  const day = new Date()
+  day.setDate(day.getDate() + 1)
+  return calendarDate(day)
+}
+
+function calendarDate(day) {
   const pad = (value) => String(value).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
 }
 
 /** '2026-11-04' → "Nov 4, 2026". */

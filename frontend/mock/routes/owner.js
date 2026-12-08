@@ -1,6 +1,7 @@
 import {
   HttpError,
   findById,
+  inspectionDetail,
   inspectionSummary,
   myStoreResponse,
   notFound,
@@ -157,5 +158,18 @@ export const ownerRoutes = [
       status: 200,
       body: storeHistory(db, user.storeId).map((inspection) => inspectionSummary(db, inspection)),
     }),
+  },
+  // O6: owners may view submitted inspections from their own store only.
+  {
+    method: 'GET',
+    pattern: /^\/api\/my-store\/inspections\/(?<inspectionId>[^/]+)$/,
+    role: 'owner',
+    handler({ db, user, today }, { inspectionId }) {
+      const inspection = findById(db.inspections, inspectionId)
+      if (!inspection || inspection.status !== 'submitted' || String(inspection.storeId) !== String(user.storeId)) {
+        throw notFound('Inspection not found.')
+      }
+      return { status: 200, body: inspectionDetail(db, inspection, today) }
+    },
   },
 ]

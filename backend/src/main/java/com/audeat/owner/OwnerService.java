@@ -5,6 +5,10 @@ import com.audeat.common.ApiExceptions.NotFound;
 import com.audeat.common.InputRules;
 import com.audeat.inspection.InspectionRepository;
 import com.audeat.inspection.InspectionSummaryResponse;
+import com.audeat.inspection.InspectionDetailResponse;
+import com.audeat.inspection.Inspection;
+import com.audeat.inspection.InspectionStatus;
+import com.audeat.inspection.InspectionViews;
 import com.audeat.photo.ImageFiles;
 import com.audeat.photo.Photo;
 import com.audeat.photo.PhotoRepository;
@@ -55,6 +59,7 @@ public class OwnerService {
   private final PhotoRepository photos;
   private final TicketViews ticketViews;
   private final InspectionRepository inspections;
+  private final InspectionViews inspectionViews;
   private final Clock clock;
 
   public OwnerService(
@@ -64,6 +69,7 @@ public class OwnerService {
       PhotoRepository photos,
       TicketViews ticketViews,
       InspectionRepository inspections,
+      InspectionViews inspectionViews,
       Clock clock) {
     this.stores = stores;
     this.tickets = tickets;
@@ -71,6 +77,7 @@ public class OwnerService {
     this.photos = photos;
     this.ticketViews = ticketViews;
     this.inspections = inspections;
+    this.inspectionViews = inspectionViews;
     this.clock = clock;
   }
 
@@ -96,6 +103,14 @@ public class OwnerService {
    */
   public List<InspectionSummaryResponse> myInspections(long storeId) {
     return inspections.findHistory(storeId);
+  }
+
+  /** An owner can view submitted inspections belonging to their own store. */
+  public InspectionDetailResponse myInspection(long storeId, long inspectionId) {
+    Inspection inspection = inspections.findWithResultsById(inspectionId)
+        .filter(item -> item.getStore().getId() == storeId && item.getStatus() == InspectionStatus.SUBMITTED)
+        .orElseThrow(() -> new NotFound("Inspection not found."));
+    return inspectionViews.detail(inspection);
   }
 
   /** AC 4.2. Another store's ticket gets the same 404 as a missing one. */

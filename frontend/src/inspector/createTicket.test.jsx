@@ -27,7 +27,7 @@ describe('US 3 Create a remediation ticket', () => {
       'Ticket created. The store owner can see it.',
     )
     const saved = issue.closest('li')
-    expect(await within(saved).findByText(/Ticket due/)).toBeInTheDocument()
+    expect(await within(saved).findByText('Deadline')).toBeInTheDocument()
     expect(saved).toHaveTextContent(REMEDIATION)
     expect(within(saved).queryByRole('button', { name: 'Create ticket' })).not.toBeInTheDocument()
   })

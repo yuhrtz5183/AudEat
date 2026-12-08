@@ -32,3 +32,8 @@ export function submitEvidence(ticketId, { comment, files }) {
 export function fetchMyInspections() {
   return request('/api/my-store/inspections')
 }
+
+/** One submitted inspection belonging to the owner's store. */
+export function fetchMyInspection(id) {
+  return request(`/api/my-store/inspections/${id}`)
+}

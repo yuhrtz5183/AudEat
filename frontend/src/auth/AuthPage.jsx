@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useLocation, useMatch } from 'react-router'
+import { Link, useLocation, useMatch } from 'react-router'
 import AuthForm from './AuthForm.jsx'
 
 const TITLES = {
@@ -19,8 +19,22 @@ export default function AuthPage() {
   }, [mode])
 
   return (
-    <main className="auth-main">
-      <AuthForm mode={mode} notice={state?.registered ? 'Account created. Sign in to continue.' : null} />
-    </main>
+    <div className="auth-shell">
+      <header className="home-bar">
+        <Link className="brand brand-link" to="/">
+          AudEat
+        </Link>
+        <Link className="text-button" to="/">
+          Back to home
+        </Link>
+      </header>
+      <main className="auth-main">
+        <AuthForm
+          mode={mode}
+          initialRole={mode === 'signup' ? state?.role : undefined}
+          notice={state?.registered ? 'Account created. Sign in to continue.' : null}
+        />
+      </main>
+    </div>
   )
 }

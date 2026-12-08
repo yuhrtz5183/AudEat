@@ -29,7 +29,7 @@ describe('a store owner sees their store (US 15)', () => {
 
     const tickets = await screen.findByRole('link', { name: 'My remediation tickets' })
     expect(tickets).toHaveAttribute('href', '/my-store/tickets')
-    expect(screen.getByRole('link', { name: 'Inspection history' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Inspection History' })).toHaveAttribute(
       'href',
       '/my-store/inspections',
     )

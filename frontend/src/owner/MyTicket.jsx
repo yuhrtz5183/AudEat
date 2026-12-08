@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { fetchMyTicket } from '../api/owner.js'
 import Photo from '../components/Photo.jsx'
 import { HomeShell } from '../home/Home.jsx'
-import { ACTION_REQUIRED, rejectionReason, ticketStatusLabel } from '../remediation/labels.js'
+import { rejectionReason, ticketStatusLabel } from '../remediation/labels.js'
 import { formatDate, formatInstantDate } from './dates.js'
 import EvidenceForm, { acceptsEvidence } from './EvidenceForm.jsx'
 import { TicketDeadline, TicketStatus } from './TicketStatus.jsx'
@@ -132,20 +132,33 @@ function FollowUp({ followUp }) {
   )
 }
 
+function NextAction({ ticket }) {
+  if (ticket.status === 'open') {
+    return <div className="owner-next-action"><span className="review-step">Next action</span><strong>Complete the fix and send evidence</strong><span>Use the inspector's instructions below, then add a note and photos.</span></div>
+  }
+  if (ticket.status === 'rejected') {
+    const reason = rejectionReason(ticket)
+    return <div className="owner-next-action owner-next-action-warning"><span className="review-step">Action required</span><strong>Update the fix and send new evidence</strong><span>{reason ?? 'The inspector asked for more work.'}</span></div>
+  }
+  if (ticket.status === 'awaiting_review') {
+    return <div className="owner-next-action"><span className="review-step">Waiting on inspector</span><strong>Your evidence was sent</strong><span>The inspector will review your update. You can check the decision below.</span></div>
+  }
+  if (ticket.status === 'follow_up_scheduled') {
+    return <div className="owner-next-action"><span className="review-step">Next action</span><strong>Prepare for the follow-up inspection</strong><span>{ticket.followUpDate ? `Scheduled for ${formatDate(ticket.followUpDate)}. ` : ''}The issue remains unresolved until it is checked.</span></div>
+  }
+  if (ticket.status === 'approved') {
+    return <div className="owner-next-action owner-next-action-success"><span className="review-step">Complete</span><strong>Remediation approved</strong><span>The inspector confirmed the issue is resolved.</span></div>
+  }
+  return null
+}
+
 function TicketDetails({ ticket, onEvidenceSent, onReload }) {
-  const reason = ticket.status === 'rejected' ? rejectionReason(ticket) : null
   // Scheduled follow-ups show as the follow-up date; only completed ones have a result.
   const followUps = ticket.followUps.filter((followUp) => followUp.status === 'submitted')
 
   return (
     <>
-      {ticket.status === 'rejected' ? (
-        <p className="alert action-required">
-          {ACTION_REQUIRED}
-          {reason ?? 'the inspector rejected the remediation.'}
-        </p>
-      ) : null}
-
+      <NextAction ticket={ticket} />
       <section className="ticket-section" aria-labelledby="issue-heading">
         <h2 id="issue-heading">Flagged issue</h2>
         <p className="ticket-issue">{ticket.issue.requirement}</p>
@@ -171,23 +184,20 @@ function TicketDetails({ ticket, onEvidenceSent, onReload }) {
       </section>
 
       <section className="ticket-section" aria-labelledby="remediation-heading">
-        <h2 id="remediation-heading">Remediation</h2>
+        <div className="result-header">
+          <h2 id="remediation-heading">Remediation</h2>
+          <TicketStatus ticket={ticket} />
+        </div>
+        <div className="owner-required-fix">
+          <span>What needs to be done</span>
+          <p>{ticket.requiredRemediation}</p>
+        </div>
         <dl className="ticket-facts">
-          <div>
-            <dt>Status</dt>
-            <dd>
-              <TicketStatus ticket={ticket} />
-            </dd>
-          </div>
           <div>
             <dt>Deadline</dt>
             <dd>
               <TicketDeadline ticket={ticket} />
             </dd>
-          </div>
-          <div>
-            <dt>Required remediation</dt>
-            <dd>{ticket.requiredRemediation}</dd>
           </div>
           {ticket.followUpDate ? (
             <div>
@@ -233,6 +243,7 @@ function TicketDetails({ ticket, onEvidenceSent, onReload }) {
 // and deadline (AC 4.2), and while the ticket waits for evidence, the form to send it (US 5).
 export default function MyTicket() {
   const { ticketId } = useParams()
+  const location = useLocation()
   const { status, ticket, retry, replace, refresh } = useMyTicket(ticketId)
   // The confirmation belongs to the ticket it was sent for.
   const [sent, setSent] = useState(null)
@@ -251,6 +262,14 @@ export default function MyTicket() {
     // Same after a reload: the form is usually gone, so say what the ticket's status is now.
     if (reloaded !== null) reloadedRef.current?.focus()
   }, [reloaded])
+
+  useEffect(() => {
+    if (status !== 'ready' || location.hash !== '#evidence-form-heading') return
+    const heading = document.getElementById('evidence-form-heading')
+    if (!heading) return
+    heading.focus({ preventScroll: true })
+    heading.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [status, ticket, location.hash])
 
   function onEvidenceSent(updated) {
     replace(updated)

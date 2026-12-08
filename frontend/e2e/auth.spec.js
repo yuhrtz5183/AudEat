@@ -144,11 +144,21 @@ test('AC 13.5: the login page warns while Caps Lock is on', async ({ page }) => 
 })
 
 test('AC 13.3: protected pages redirect to login when not logged in', async ({ page }) => {
-  for (const path of ['/stores', '/my-store', '/', '/inspections/42']) {
+  for (const path of ['/stores', '/my-store', '/inspections/42']) {
     await page.goto(path)
     await expect(page).toHaveURL(/\/login$/)
     await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible()
   }
+})
+
+test('visiting / shows the main landing page and enters sign in', async ({ page }) => {
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByRole('heading', { level: 1, name: /clear inspections/i })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Sign in to AudEat' }).click()
+  await expect(page).toHaveURL(/\/login$/)
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible()
 })
 
 test('AC 13.3: an expired login redirects to the login page', async ({ page }) => {

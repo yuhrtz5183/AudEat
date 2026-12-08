@@ -35,27 +35,36 @@ export function violationsText(count) {
 }
 
 function InspectionRow({ inspection }) {
+  const outcome = inspection.followUp
+    ? inspection.violationCount === 0
+      ? 'Issue fixed'
+      : 'Issue still flagged'
+    : inspection.violationCount === 0
+      ? 'Passed'
+      : 'Needs attention'
   return (
-    <li className="ticket-card">
-      <p className="ticket-issue">
-        <time dateTime={inspection.inspectionDate}>{formatDate(inspection.inspectionDate)}</time>
+    <li className="ticket-card owner-history-card">
+      <Link className="owner-history-link" to={`/my-store/inspections/${inspection.id}`} aria-label={`View inspection from ${formatDate(inspection.inspectionDate)}`}>
+      <div className="history-card-top">
+        <strong className="store-name">
+          <time dateTime={inspection.inspectionDate}>{formatDate(inspection.inspectionDate)}</time>
+        </strong>
+        <span
+          className={
+            inspection.violationCount === 0 ? 'badge badge-compliant' : 'badge badge-flagged'
+          }
+        >
+          {outcome}
+        </span>
         {inspection.followUp ? (
-          <>
-            {' '}
-            <span className="badge history-badge">Follow-up inspection</span>
-          </>
+          <span className="history-kind">Follow-up</span>
         ) : null}
-      </p>
-      <dl className="ticket-facts">
-        <div>
-          <dt>Violations</dt>
-          <dd>{violationsText(inspection.violationCount)}</dd>
-        </div>
-        <div>
-          <dt>Inspector</dt>
-          <dd>{inspection.inspectorName}</dd>
-        </div>
-      </dl>
+      </div>
+      <span className="owner-history-meta">
+        Inspected by {inspection.inspectorName}<span aria-hidden="true"> · </span>{violationsText(inspection.violationCount)}
+      </span>
+      <span className="owner-history-arrow" aria-hidden="true">→</span>
+      </Link>
     </li>
   )
 }
@@ -66,7 +75,7 @@ export default function MyInspections() {
   const { status, inspections, retry } = useMyInspections()
 
   return (
-    <HomeShell title="Inspection history">
+    <HomeShell title="Inspection History">
       {status === 'loading' ? <p className="lede">Loading your inspection history…</p> : null}
       {status === 'error' ? (
         <p className="lede">
@@ -81,7 +90,9 @@ export default function MyInspections() {
       ) : null}
       {status === 'ready' && inspections.length > 0 ? (
         <>
-          <p className="lede">Newest first.</p>
+          <p className="store-count">
+            {inspections.length} {inspections.length === 1 ? 'inspection' : 'inspections'}
+          </p>
           <ul className="ticket-list" aria-label="Inspections">
             {inspections.map((inspection) => (
               <InspectionRow key={inspection.id} inspection={inspection} />

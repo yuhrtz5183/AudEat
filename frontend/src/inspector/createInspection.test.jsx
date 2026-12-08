@@ -59,7 +59,7 @@ describe('US 1 Create an inspection', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Inspection submitted.')
     expect(screen.queryByRole('button', { name: 'Submit inspection' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('link', { name: 'Back to inspection history' }))
+    await user.click(screen.getByRole('link', { name: 'Back to Inspection History' }))
     expect(await screen.findByRole('link', { name: /No violations/ })).toBeInTheDocument()
   })
 

@@ -125,10 +125,13 @@ function PasswordField({ id, label, value, onChange, error, autoComplete, hint, 
   )
 }
 
-export default function AuthForm({ mode, notice }) {
+export default function AuthForm({ mode, notice, initialRole }) {
   const navigate = useNavigate()
   const { signIn } = useAuth()
-  const [values, setValues] = useState(EMPTY)
+  const [values, setValues] = useState(() => ({
+    ...EMPTY,
+    role: initialRole === 'inspector' || initialRole === 'owner' ? initialRole : '',
+  }))
   const [errors, setErrors] = useState({})
   const [serverErrors, setServerErrors] = useState({})
   const [formError, setFormError] = useState(null)
