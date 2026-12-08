@@ -2,7 +2,7 @@ package com.audeat.common;
 
 import java.time.LocalDate;
 
-/** Limits on input that PostgreSQL cannot store, checked before it reaches the database. */
+/** Limits on input that PostgreSQL cannot store as sent, checked before it reaches the database. */
 public final class InputRules {
 
   /** The last date with a four-digit year. PostgreSQL refuses dates far beyond it. */
@@ -10,8 +10,13 @@ public final class InputRules {
 
   private InputRules() {}
 
-  /** Whether the text holds a NUL character (U+0000), which a PostgreSQL text column refuses. */
-  public static boolean hasNul(String text) {
-    return text != null && text.indexOf('\0') >= 0;
+  /**
+   * Whether the text holds a character PostgreSQL cannot keep: NUL (U+0000), which it refuses, or
+   * half of a surrogate pair, which is not a character and would be saved as "?".
+   */
+  public static boolean hasUnstorableCharacter(String text) {
+    return text != null
+        && text.codePoints()
+            .anyMatch(code -> code == 0 || (code >= 0xD800 && code <= 0xDFFF));
   }
 }

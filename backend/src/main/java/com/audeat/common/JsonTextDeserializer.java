@@ -7,8 +7,8 @@ import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.deser.jdk.StringDeserializer;
 
 /**
- * Reads every JSON string in a request body. One with a NUL character makes the body malformed (400
- * from {@link ApiExceptionHandler}): no keyboard types it and PostgreSQL cannot store it.
+ * Reads every JSON string in a request body. One with a character PostgreSQL cannot keep makes the
+ * body malformed (400 from {@link ApiExceptionHandler}). No keyboard types these characters.
  */
 @JacksonComponent
 public class JsonTextDeserializer extends StringDeserializer {
@@ -17,8 +17,8 @@ public class JsonTextDeserializer extends StringDeserializer {
   public String deserialize(JsonParser parser, DeserializationContext context)
       throws JacksonException {
     String text = super.deserialize(parser, context);
-    if (InputRules.hasNul(text)) {
-      throw context.weirdStringException(text, String.class, "contains a NUL character");
+    if (InputRules.hasUnstorableCharacter(text)) {
+      throw context.weirdStringException(text, String.class, "contains a character that cannot be stored");
     }
     return text;
   }

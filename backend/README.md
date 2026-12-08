@@ -54,8 +54,8 @@ store what a user typed, guided by the code it reaches. The targets are in
 | `ApiFuzzTest#login` | Email, password | 400 or 401 |
 | `ApiFuzzTest#updateResult` | A checklist line's mark and note | 200 or 400; the note is saved as sent |
 | `ApiFuzzTest#createTicket` | Required fix, deadline | 201 or 400; saved as sent and not already overdue |
-| `ApiFuzzTest#review` | Decision, comment, follow-up date | 200 or 400; a refused review changes nothing |
-| `ApiFuzzTest#submitEvidence` | Comment, file bytes | 201 or 400; a refused submission changes nothing |
+| `ApiFuzzTest#review` | Decision, comment, follow-up date | 200 or 400; the comment is saved as sent, and a refused review changes nothing |
+| `ApiFuzzTest#submitEvidence` | Comment, file bytes | 201 or 400; the comment and photo are saved as sent, and a refused submission changes nothing |
 
 `./mvnw test` replays the inputs that once failed, kept in `src/test/resources/com/audeat/fuzz`.
 To fuzz, run one target at a time. Use PostgreSQL (Docker), because H2 accepts input that
@@ -83,7 +83,7 @@ from `src/main/resources/db/migration` on startup.
 
 ## API
 
-"Planned" rows are the agreed contract; the feature PRs build them. Owner routes never take a
+Owner routes never take a
 store id: they always use the signed-in owner's store.
 
 | Method and path | Auth | Purpose | Responses | Status |
@@ -98,16 +98,16 @@ store id: they always use the signed-in owner's store.
 | `GET /api/my-store/tickets/{ticketId}` | Owner | One ticket with its issue photos, submissions and follow-ups (AC 4.2) | 200 `TicketDetailResponse`; 404 `Ticket not found.` (missing, non-numeric or another store's id) | done |
 | `POST /api/my-store/tickets/{ticketId}/submissions` | Owner | Send evidence of the fix (US 5); multipart `comment` + 1-5 `files` (JPEG, PNG or WebP by content; empty file parts ignored). One transaction: the ticket goes from `open` or `rejected` to `awaiting_review` with a new submission (`decision` null) and its photos, or nothing is saved | 201 `TicketDetailResponse`; 400 `errors.files` `Evidence is required.` (AC 5.2), `Upload at most 5 files.`, `Evidence must be a JPEG, PNG or WebP image.`, `errors.comment` `Describe how you fixed the issue.`, `Use 1000 characters or fewer.`; 404 `Ticket not found.` (missing, non-numeric or another store's id); 409 `This ticket is not waiting for evidence.` (checked before the fields); 409 `This ticket was just updated. Reload and try again.`; 413 `Each file must be 5 MB or smaller.`; 403 for an inspector | done |
 | `GET /api/my-store/inspections` | Owner | The store's submitted inspections, newest first, with date and violation count (US 9) | 200 `[InspectionSummaryResponse]`, `[]` when there are none; 403 for an inspector | done |
-| `POST /api/stores/{storeId}/inspections` | Inspector | Start, or resume, the caller's draft (AC 1.1) | 201 or 200 `InspectionDetailResponse`; 404 `Store not found.` | planned |
-| `GET /api/inspections/{id}` | Inspector | One inspection (AC 2.2, 7.3, 8.2) | 200 `InspectionDetailResponse`; 404 `Inspection not found.` | planned |
-| `PUT /api/results/{resultId}` | Inspector | Mark a requirement `{compliant, comment}` (AC 1.2, 1.3, 2.1) | 200 `ResultResponse`; 400; 404 `Result not found.`; 409 | planned |
+| `POST /api/stores/{storeId}/inspections` | Inspector | Start, or resume, the caller's draft (AC 1.1) | 201 or 200 `InspectionDetailResponse`; 404 `Store not found.` | done |
+| `GET /api/inspections/{id}` | Inspector | One inspection (AC 2.2, 7.3, 8.2) | 200 `InspectionDetailResponse`; 404 `Inspection not found.` | done |
+| `PUT /api/results/{resultId}` | Inspector | Mark a requirement `{compliant, comment}` (AC 1.2, 1.3, 2.1) | 200 `ResultResponse`; 400; 404 `Result not found.`; 409 | done |
 | `POST /api/results/{resultId}/photos` | Inspector | Add an issue photo; multipart `file` (AC 2.2) | 201 `{id}`; 400; 404; 409; 413 | done |
-| `POST /api/inspections/{id}/submit` | Inspector | Submit a draft or a follow-up (AC 1.2, 1.3, 7.3) | 200 `InspectionDetailResponse`; 400 `errors["results.{id}"]`; 404; 409 | planned |
-| `GET /api/stores/{storeId}/inspections` | Inspector | A store's inspection history (US 8) | 200 `[InspectionSummaryResponse]`; 404 `Store not found.` | planned |
-| `POST /api/results/{resultId}/ticket` | Inspector | Create a ticket `{requiredRemediation, deadline}` (US 3) | 201 `TicketDetailResponse`; 400 `errors.deadline` `A deadline is required.` or `The deadline must be today or later.`; 404; 409 | done |
+| `POST /api/inspections/{id}/submit` | Inspector | Submit a draft or a follow-up (AC 1.2, 1.3, 7.3) | 200 `InspectionDetailResponse`; 400 `errors["results.{id}"]`; 404; 409 | done |
+| `GET /api/stores/{storeId}/inspections` | Inspector | A store's inspection history (US 8) | 200 `[InspectionSummaryResponse]`; 404 `Store not found.` | done |
+| `POST /api/results/{resultId}/ticket` | Inspector | Create a ticket `{requiredRemediation, deadline}` (US 3) | 201 `TicketDetailResponse`; 400 `errors.deadline` `A deadline is required.`, `The deadline must be today or later.` or `Enter a valid date.`; 404; 409 | done |
 | `GET /api/tickets?status=awaiting_review`, `follow_up_scheduled`, or `overdue` | Inspector | Review queue, follow-ups to complete, and tickets past their deadline that are not approved (US 6, AC 7.3, US 11). A deadline of today is not overdue | 200 `[TicketSummaryResponse]`; 400 `Unknown ticket status.` | done |
-| `GET /api/tickets/{ticketId}` | Inspector | One ticket (US 6) | 200 `TicketDetailResponse`; 404 `Ticket not found.` | planned |
-| `POST /api/tickets/{ticketId}/review` | Inspector | `{decision: approved \| rejected \| follow_up, comment, followUpDate}` (US 6, 7) | 200 `TicketDetailResponse`; 400 (e.g. `The follow-up date must be in the future.`); 404; 409 | planned |
+| `GET /api/tickets/{ticketId}` | Inspector | One ticket (US 6) | 200 `TicketDetailResponse`; 404 `Ticket not found.` | done |
+| `POST /api/tickets/{ticketId}/review` | Inspector | `{decision: approved \| rejected \| follow_up, comment, followUpDate}` (US 6, 7) | 200 `TicketDetailResponse`; 400 (e.g. `The follow-up date must be in the future.`); 404; 409 | done |
 
 A user is `{id, name, email, role, storeId, storeName}` with `role` either `inspector` or `owner`.
 Every other route requires `Authorization: Bearer <token>` and returns 401 without it (AC 13.3).

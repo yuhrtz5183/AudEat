@@ -51,12 +51,6 @@ export function findById(rows, id) {
 }
 
 // Dates are 'YYYY-MM-DD' strings, which compare correctly as strings.
-export function localToday() {
-  const now = new Date()
-  const pad = (value) => String(value).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-}
-
 export function addDays(date, days) {
   const result = new Date(`${date}T00:00:00Z`)
   result.setUTCDate(result.getUTCDate() + days)

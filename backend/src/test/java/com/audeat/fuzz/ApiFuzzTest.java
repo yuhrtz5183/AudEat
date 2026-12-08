@@ -8,6 +8,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.audeat.TestData;
 import com.audeat.inspection.InspectionResult;
+import com.audeat.inspection.InspectionResultRepository;
+import com.audeat.photo.Photo;
+import com.audeat.photo.PhotoRepository;
+import com.audeat.remediation.RemediationSubmission;
+import com.audeat.remediation.RemediationSubmissionRepository;
 import com.audeat.remediation.RemediationTicket;
 import com.audeat.remediation.RemediationTicketRepository;
 import com.audeat.remediation.TicketStatus;
@@ -43,7 +48,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Fuzzes the endpoints that store what a user typed. Each target sends generated input to the real
  * controller, service and database and checks that the API never fails with an unhandled exception,
- * never blames the wrong thing, and saves exactly what it accepted.
+ * never blames the wrong thing, and that the database holds exactly what was accepted.
  *
  * <p>A normal test run only replays the saved inputs. See "Fuzz testing" in README.md to fuzz.
  */
@@ -58,7 +63,10 @@ class ApiFuzzTest {
   @Autowired private MockMvc mvc;
   @Autowired private JsonMapper json;
   @Autowired private TestData testData;
+  @Autowired private InspectionResultRepository results;
   @Autowired private RemediationTicketRepository tickets;
+  @Autowired private RemediationSubmissionRepository submissions;
+  @Autowired private PhotoRepository photos;
   @Autowired private Clock clock;
 
   /** Hashing at production strength would limit the sign-up targets to a few inputs a second. */
@@ -76,7 +84,7 @@ class ApiFuzzTest {
   void register(
       @WithUtf8Length(max = 120) String firstName,
       @WithUtf8Length(max = 120) String lastName,
-      @NotNull @WithUtf8Length(max = 80) String mailbox,
+      @NotNull @WithUtf8Length(max = 300) String mailbox,
       @WithUtf8Length(max = 90) String password,
       boolean owner,
       @WithUtf8Length(max = 260) String storeName,
@@ -98,11 +106,12 @@ class ApiFuzzTest {
     // There is no other account, so 409 "already registered" would be wrong.
     assertThat(response.getStatus()).isIn(201, 400);
     if (response.getStatus() == 201) {
-      JsonNode user = read(response);
+      Map<String, Object> login = Map.of("email", email, "password", password);
+      MockHttpServletResponse signedIn = send(null, post("/api/auth/login"), login);
+      assertThat(signedIn.getStatus()).isEqualTo(200);
+      JsonNode user = read(signedIn).get("user");
       assertThat(user.get("firstName").asString()).isEqualTo(firstName.trim());
       assertThat(user.get("lastName").asString()).isEqualTo(lastName.trim());
-      Map<String, Object> login = Map.of("email", email, "password", password);
-      assertThat(send(null, post("/api/auth/login"), login).getStatus()).isEqualTo(200);
     }
   }
 
@@ -135,11 +144,11 @@ class ApiFuzzTest {
     // The issue has no ticket yet, so 409 "already has a ticket" would be wrong.
     assertThat(response.getStatus()).isIn(201, 400);
     if (response.getStatus() == 201) {
-      JsonNode ticket = read(response);
-      assertThat(ticket.get("requiredRemediation").asString())
-          .isEqualTo(requiredRemediation.strip());
-      assertThat(ticket.get("deadline").asString()).isEqualTo(deadline.toString());
-      assertThat(ticket.get("overdue").asBoolean()).as("overdue when created").isFalse();
+      RemediationTicket saved =
+          tickets.findById(read(response).get("id").asLong()).orElseThrow();
+      assertThat(saved.getRequiredRemediation()).isEqualTo(requiredRemediation.strip());
+      assertThat(saved.getDeadline()).isEqualTo(deadline);
+      assertThat(saved.isOverdue(LocalDate.now(clock))).as("overdue when created").isFalse();
     }
   }
 
@@ -164,6 +173,10 @@ class ApiFuzzTest {
     assertThat(response.getStatus()).isIn(200, 400);
     TicketStatus saved = tickets.findById(ticket.getId()).orElseThrow().getStatus();
     assertThat(saved == TicketStatus.AWAITING_REVIEW).isEqualTo(response.getStatus() == 400);
+    if (response.getStatus() == 200) {
+      assertThat(submission(ticket).getReviewComment())
+          .isEqualTo(comment == null || comment.isBlank() ? null : comment.strip());
+    }
   }
 
   /** US 2: the note on a checklist line of a draft inspection. */
@@ -183,8 +196,11 @@ class ApiFuzzTest {
     MockHttpServletResponse response = send(inspector, put("/api/results/{id}", resultId), body);
 
     assertThat(response.getStatus()).isIn(200, 400);
-    if (response.getStatus() == 200 && comment != null && !comment.isBlank()) {
-      assertThat(read(response).get("comment").asString()).isEqualTo(comment.strip());
+    if (response.getStatus() == 200) {
+      InspectionResult saved = results.findById(resultId).orElseThrow();
+      assertThat(saved.getCompliant()).isEqualTo(compliant);
+      assertThat(saved.getComment())
+          .isEqualTo(comment == null || comment.isBlank() ? null : comment.strip());
     }
   }
 
@@ -213,6 +229,15 @@ class ApiFuzzTest {
     assertThat(saved)
         .isEqualTo(
             response.getStatus() == 201 ? TicketStatus.AWAITING_REVIEW : TicketStatus.OPEN);
+    if (response.getStatus() == 201) {
+      assertThat(submission(ticket).getComment())
+          .isEqualTo(comment.replace("\r\n", "\n").strip());
+      assertThat(photos.findAll()).singleElement().extracting(Photo::getData).isEqualTo(photo);
+    }
+  }
+
+  private RemediationSubmission submission(RemediationTicket ticket) {
+    return submissions.findByTicketIdOrderBySubmittedAtAscIdAsc(ticket.getId()).get(0);
   }
 
   private InspectionResult flaggedIssue(UserAccount inspector) {

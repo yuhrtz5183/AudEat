@@ -4,6 +4,7 @@ import com.audeat.auth.AuthExceptions.InvalidFields;
 import com.audeat.checklist.ChecklistRequirementRepository;
 import com.audeat.common.ApiExceptions.Conflict;
 import com.audeat.common.ApiExceptions.NotFound;
+import com.audeat.common.DatabaseErrors;
 import com.audeat.common.InputRules;
 import com.audeat.inspection.Inspection;
 import com.audeat.inspection.InspectionDetailResponse;
@@ -33,7 +34,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -304,7 +304,7 @@ public class InspectorService {
               new RemediationTicket(result, text, request.deadline(), clock.instant()));
       return ticketViews.detail(ticket);
     } catch (DataIntegrityViolationException e) {
-      if (e.getCause() instanceof ConstraintViolationException) {
+      if (DatabaseErrors.isDuplicate(e)) {
         throw new Conflict(ALREADY_HAS_TICKET);
       }
       throw e;

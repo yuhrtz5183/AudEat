@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { localToday } from '../owner/dates.js'
 import { renderApp, signInAs, stubApi } from '../test/renderApp.jsx'
 
 const REMEDIATION = 'Require hair restraints on every shift.'
@@ -58,5 +59,18 @@ describe('US 3 Create a remediation ticket', () => {
     )
     expect(within(card).getByLabelText('Deadline')).toHaveFocus()
     expect(fetch.mock.calls.filter(([url]) => String(url).endsWith('/ticket'))).toHaveLength(0)
+  })
+
+  it('AC 3.1: a deadline of today is valid', async () => {
+    const { user } = openSixViolationInspection()
+
+    await user.click(await screen.findByRole('link', { name: /6 violations/ }))
+    const issue = await screen.findByText('Food handlers wear clean clothing and hair restraints.')
+    const card = issue.closest('li')
+    await user.type(within(card).getByLabelText('Required remediation'), REMEDIATION)
+    await user.type(within(card).getByLabelText('Deadline'), localToday())
+    await user.click(within(card).getByRole('button', { name: 'Create ticket' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Ticket created.')
   })
 })

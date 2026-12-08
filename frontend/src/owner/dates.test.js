@@ -14,7 +14,7 @@ describe('localToday', () => {
 
   it("is the user's calendar day at both ends of the day, not the UTC day", () => {
     vi.useFakeTimers()
-    // Local times, so one of them falls on another UTC day in any time zone but UTC.
+    // The tests run in Central time (vite.config.js), so 11:30 PM is already Dec 8 in UTC.
     vi.setSystemTime(new Date(2026, 11, 7, 23, 30))
     expect(localToday()).toBe('2026-12-07')
     vi.setSystemTime(new Date(2026, 11, 7, 0, 30))

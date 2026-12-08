@@ -33,8 +33,9 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 
 /**
- * Input PostgreSQL cannot store, found by {@code com.audeat.fuzz}: a NUL character in text and dates
- * past PostgreSQL's range. Each used to be a 500, or a 409 that blamed something else.
+ * Input PostgreSQL cannot store, found by fuzzing ({@code com.audeat.fuzz}) and by reviewing the
+ * fixes: a NUL character, half a surrogate pair, dates outside PostgreSQL's range, and an email that
+ * grows when lower-cased. Each used to be a 500, a 409 that blamed something else, or changed text.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -81,6 +82,21 @@ class UnstorableInputApiTest {
   }
 
   @Test
+  @DisplayName("sign-up: an email that is too long once lower-cased is a field error")
+  void registerWithGrowingEmail() throws Exception {
+    // U+0130 lower-cases to two characters: 142 characters as sent, 272 as stored.
+    String body =
+        """
+        {"firstName": "Ada", "lastName": "Inspector", "email": "%s@example.com",
+         "password": "correct-horse", "role": "inspector"}"""
+            .formatted("\\u0130".repeat(130));
+
+    json(null, post("/api/auth/register"), body)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors.email").value("Use 254 characters or fewer."));
+  }
+
+  @Test
   @DisplayName("sign-in: NUL in the email is malformed, not a server error")
   void loginWithNul() throws Exception {
     String body = "{\"email\": \"ada%s@example.com\", \"password\": \"x\"}".formatted(NUL);
@@ -119,6 +135,29 @@ class UnstorableInputApiTest {
     json(inspector, post("/api/results/{id}/ticket", issue().getId()), body)
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value(MALFORMED));
+    assertThat(tickets.count()).isZero();
+  }
+
+  @Test
+  @DisplayName("half a surrogate pair is malformed, not saved as \"?\"")
+  void ticketWithHalfSurrogate() throws Exception {
+    String body =
+        "{\"requiredRemediation\": \"Fix\\ud800it\", \"deadline\": \"%s\"}".formatted(nextWeek);
+
+    json(inspector, post("/api/results/{id}/ticket", issue().getId()), body)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(MALFORMED));
+    assertThat(tickets.count()).isZero();
+  }
+
+  @Test
+  @DisplayName("a deadline before PostgreSQL's range is refused as past")
+  void ticketDeadlineTooEarly() throws Exception {
+    String body = "{\"requiredRemediation\": \"Fix it.\", \"deadline\": \"-999999999-01-01\"}";
+
+    json(inspector, post("/api/results/{id}/ticket", issue().getId()), body)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors.deadline").value("The deadline must be today or later."));
     assertThat(tickets.count()).isZero();
   }
 

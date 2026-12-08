@@ -1,7 +1,8 @@
 // In-memory stand-in for the Spring Boot API, following the contract in src/api/ and
 // DESIGN §4. Development and tests only; never bundled into the app.
 
-import { HttpError, createTables, findById, localToday, publicUser } from './data.js'
+import { localToday } from '../src/owner/dates.js'
+import { HttpError, createTables, findById, publicUser } from './data.js'
 import { inspectorRoutes } from './routes/inspector.js'
 import { ownerRoutes } from './routes/owner.js'
 import { sharedRoutes } from './routes/shared.js'

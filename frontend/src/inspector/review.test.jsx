@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderApp, signInAs, stubApi } from '../test/renderApp.jsx'
 
 function openReviewQueue() {
@@ -9,6 +9,8 @@ function openReviewQueue() {
 }
 
 describe('US 6 Review remediation', () => {
+  afterEach(() => vi.useRealTimers())
+
   it('lists evidence waiting for review and follow-ups already scheduled', async () => {
     openReviewQueue()
 
@@ -70,5 +72,20 @@ describe('US 6 Review remediation', () => {
     )
     expect(screen.getByText('Unresolved')).toBeInTheDocument()
     expect(screen.getByText(/Follow-up inspection on/)).toBeInTheDocument()
+  })
+
+  it('AC 7.1: in the evening, a follow-up for tomorrow is in the future', async () => {
+    // 10 PM Central is already Dec 8 in UTC. Only Date is faked, so user-event still runs.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 7, 22, 0) })
+    const { user } = openReviewQueue()
+
+    await user.click(
+      await screen.findByRole('link', { name: /Food-contact surfaces and utensils/ }),
+    )
+    await user.click(screen.getByRole('radio', { name: 'Schedule a follow-up' }))
+    await user.type(screen.getByLabelText('Follow-up date'), '2026-12-08')
+    await user.click(screen.getByRole('button', { name: 'Record decision' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Follow-up scheduled.')
   })
 })

@@ -126,7 +126,7 @@ public class OwnerService {
     String text = comment == null ? "" : comment.replace("\r\n", "\n").strip();
     if (text.isEmpty()) {
       errors.put("comment", "Describe how you fixed the issue.");
-    } else if (InputRules.hasNul(text)) {
+    } else if (InputRules.hasUnstorableCharacter(text)) {
       // The comment is a form field, so JsonTextDeserializer does not see it.
       errors.put("comment", "Remove the characters that cannot be saved.");
     } else if (text.length() > MAX_COMMENT_LENGTH) {
