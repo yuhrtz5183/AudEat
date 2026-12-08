@@ -3,6 +3,7 @@ import { AuthProvider } from './auth/AuthContext.jsx'
 import AuthPage from './auth/AuthPage.jsx'
 import { Fallback, GuestOnly, RequireRole } from './auth/guards.jsx'
 import { InspectionWithoutStore, InspectorHome, StoreDetails } from './home/Home.jsx'
+import LandingPage from './home/LandingPage.jsx'
 import InspectionHistory from './inspector/InspectionHistory.jsx'
 import InspectionPage from './inspector/InspectionPage.jsx'
 import ReviewQueue from './inspector/ReviewQueue.jsx'
@@ -18,6 +19,7 @@ export default function App() {
     <AuthProvider>
       <Routes>
         <Route element={<GuestOnly />}>
+          <Route path="/" element={<LandingPage />} />
           {/* AuthPage renders both modes itself, so the leaves have no element. */}
           <Route element={<AuthPage />}>
             <Route path="/login" element={null} />
