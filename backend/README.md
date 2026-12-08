@@ -41,6 +41,32 @@ Full-stack browser tests (start the API first, as above, with `--audeat.cors.all
 cd ../frontend && E2E_API_URL=http://localhost:8080 npm run test:e2e
 ```
 
+## Fuzz testing
+
+[Jazzer](https://github.com/CodeIntelligenceTesting/jazzer) generates input for the endpoints that
+store what a user typed, guided by the code it reaches. The targets are in
+`src/test/java/com/audeat/fuzz`:
+
+| Target | Input | Checks |
+|---|---|---|
+| `ImageFilesFuzzTest#contentType` | Uploaded bytes | Only JPEG, PNG or WebP, decided by the signature alone |
+| `ApiFuzzTest#register` | Names, email, password, store | 201 or 400; an accepted account keeps its names and can sign in |
+| `ApiFuzzTest#login` | Email, password | 400 or 401 |
+| `ApiFuzzTest#updateResult` | A checklist line's mark and note | 200 or 400; the note is saved as sent |
+| `ApiFuzzTest#createTicket` | Required fix, deadline | 201 or 400; saved as sent and not already overdue |
+| `ApiFuzzTest#review` | Decision, comment, follow-up date | 200 or 400; a refused review changes nothing |
+| `ApiFuzzTest#submitEvidence` | Comment, file bytes | 201 or 400; a refused submission changes nothing |
+
+`./mvnw test` replays the inputs that once failed, kept in `src/test/resources/com/audeat/fuzz`.
+To fuzz, run one target at a time. Use PostgreSQL (Docker), because H2 accepts input that
+PostgreSQL refuses:
+
+```sh
+JAZZER_FUZZ=1 ./mvnw test -Ppostgres -Dtest='ApiFuzzTest#createTicket'
+```
+
+A target stops after its `maxDuration` or at the first failure, whose input is saved for the replay.
+
 ## Configuration (production)
 
 | Variable | Purpose |
@@ -78,7 +104,7 @@ store id: they always use the signed-in owner's store.
 | `POST /api/results/{resultId}/photos` | Inspector | Add an issue photo; multipart `file` (AC 2.2) | 201 `{id}`; 400; 404; 409; 413 | done |
 | `POST /api/inspections/{id}/submit` | Inspector | Submit a draft or a follow-up (AC 1.2, 1.3, 7.3) | 200 `InspectionDetailResponse`; 400 `errors["results.{id}"]`; 404; 409 | planned |
 | `GET /api/stores/{storeId}/inspections` | Inspector | A store's inspection history (US 8) | 200 `[InspectionSummaryResponse]`; 404 `Store not found.` | planned |
-| `POST /api/results/{resultId}/ticket` | Inspector | Create a ticket `{requiredRemediation, deadline}` (US 3) | 201 `TicketDetailResponse`; 400 `errors.deadline` `A deadline is required.`; 404; 409 | planned |
+| `POST /api/results/{resultId}/ticket` | Inspector | Create a ticket `{requiredRemediation, deadline}` (US 3) | 201 `TicketDetailResponse`; 400 `errors.deadline` `A deadline is required.` or `The deadline must be today or later.`; 404; 409 | done |
 | `GET /api/tickets?status=awaiting_review`, `follow_up_scheduled`, or `overdue` | Inspector | Review queue, follow-ups to complete, and tickets past their deadline that are not approved (US 6, AC 7.3, US 11). A deadline of today is not overdue | 200 `[TicketSummaryResponse]`; 400 `Unknown ticket status.` | done |
 | `GET /api/tickets/{ticketId}` | Inspector | One ticket (US 6) | 200 `TicketDetailResponse`; 404 `Ticket not found.` | planned |
 | `POST /api/tickets/{ticketId}/review` | Inspector | `{decision: approved \| rejected \| follow_up, comment, followUpDate}` (US 6, 7) | 200 `TicketDetailResponse`; 400 (e.g. `The follow-up date must be in the future.`); 404; 409 | planned |

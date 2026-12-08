@@ -3,6 +3,7 @@ package com.audeat.inspector;
 import com.audeat.auth.AuthExceptions.InvalidFields;
 import com.audeat.common.ApiExceptions.Conflict;
 import com.audeat.common.ApiExceptions.NotFound;
+import com.audeat.common.InputRules;
 import com.audeat.inspection.Inspection;
 import com.audeat.inspection.InspectionRepository;
 import com.audeat.inspection.InspectionResult;
@@ -106,6 +107,8 @@ public class ReviewService {
     if (decision == ReviewDecision.FOLLOW_UP) {
       if (followUpDate == null) {
         errors.put("followUpDate", "A follow-up date is required.");
+      } else if (followUpDate.isAfter(InputRules.LAST_DATE)) {
+        errors.put("followUpDate", "Enter a valid date.");
       } else if (!followUpDate.isAfter(LocalDate.now(clock))) {
         errors.put("followUpDate", "The follow-up date must be in the future.");
       }

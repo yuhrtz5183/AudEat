@@ -2,6 +2,7 @@ package com.audeat.owner;
 
 import com.audeat.auth.AuthExceptions.InvalidFields;
 import com.audeat.common.ApiExceptions.NotFound;
+import com.audeat.common.InputRules;
 import com.audeat.inspection.InspectionRepository;
 import com.audeat.inspection.InspectionSummaryResponse;
 import com.audeat.photo.ImageFiles;
@@ -125,6 +126,9 @@ public class OwnerService {
     String text = comment == null ? "" : comment.replace("\r\n", "\n").strip();
     if (text.isEmpty()) {
       errors.put("comment", "Describe how you fixed the issue.");
+    } else if (InputRules.hasNul(text)) {
+      // The comment is a form field, so JsonTextDeserializer does not see it.
+      errors.put("comment", "Remove the characters that cannot be saved.");
     } else if (text.length() > MAX_COMMENT_LENGTH) {
       errors.put("comment", "Use " + MAX_COMMENT_LENGTH + " characters or fewer.");
     }

@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -95,7 +96,10 @@ public class AuthService {
       users.saveAndFlush(user);
     } catch (DataIntegrityViolationException e) {
       // Another request registered the same email between the check and the insert.
-      throw new EmailAlreadyRegistered();
+      if (e.getCause() instanceof ConstraintViolationException) {
+        throw new EmailAlreadyRegistered();
+      }
+      throw e;
     }
     return UserResponse.from(user);
   }
