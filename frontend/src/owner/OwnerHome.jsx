@@ -60,7 +60,7 @@ export default function OwnerHome() {
       {status === 'error' ? <p className="lede">Couldn't load your store. <button type="button" className="text-button" onClick={retry}>Try again</button></p> : null}
       {store ? (
         <section className="owner-overview" aria-label="Store overview">
-          <header className="owner-overview-heading"><p>{store.name}</p><h1>{greeting}, {firstName}</h1><span>See what needs attention and track your store’s compliance.</span></header>
+          <header className="owner-overview-heading"><p>{store.name}</p><h1>{greeting}, {firstName}</h1><span>{store.address}. See what needs attention and track your store’s compliance.</span></header>
           <section className="owner-overview-metrics" aria-label="Store summary">
             <Link className="owner-overview-latest" to={latest ? `/my-store/inspections/${latest.id}` : '/my-store/inspections'}><span className={`owner-overview-icon ${latest?.violationCount ? 'warning' : ''}`} aria-hidden="true">⚠</span><span><small>Latest inspection</small><strong>{latest ? latest.violationCount > 0 ? 'Corrective action required' : 'No violations found' : 'No inspection history'}</strong><em>{latest ? `${latest.violationCount} ${latest.violationCount === 1 ? 'finding' : 'findings'} · Inspected ${formatDate(latest.inspectionDate)}` : 'View inspection history'}</em></span><b>View report <i aria-hidden="true">→</i></b></Link>
             <Link className="owner-overview-metric" to="/my-store/tickets"><span className="owner-overview-icon ticket" aria-hidden="true">▧</span><span><strong>{tickets === null ? '—' : openTickets.length}</strong><small>Open tickets</small><em>{tickets === null ? 'Loading tickets' : `${store.rejectedCount} need action`}</em></span></Link>

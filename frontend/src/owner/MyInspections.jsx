@@ -37,7 +37,7 @@ function InspectionRow({ inspection }) {
     <li key={inspection.id}>
       <Link to={`/my-store/inspections/${inspection.id}`}>
         <span className={`store-inspection-icon ${flagged ? 'warning' : 'success'}`} aria-hidden="true">{flagged ? '⚠' : '✓'}</span>
-        <span className="store-inspection-copy"><strong>{inspection.followUp ? 'Follow-up inspection' : 'Routine inspection'}</strong><small>{formatDate(inspection.inspectionDate)}</small></span>
+        <span className="store-inspection-copy"><strong>{inspection.followUp ? 'Follow-up inspection' : 'Routine inspection'}</strong><small><time dateTime={inspection.inspectionDate}>{formatDate(inspection.inspectionDate)}</time></small></span>
         <span className={`store-inspection-result ${flagged ? 'flagged' : ''}`}>{violationsText(inspection.violationCount)}</span>
         <span className="store-inspection-arrow" aria-hidden="true">›</span>
       </Link>

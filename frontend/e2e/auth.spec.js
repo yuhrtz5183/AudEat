@@ -42,7 +42,8 @@ test('AC 12.1 + 13.1: a store owner registers, logs in, and lands on their store
 
   await signIn(page, owner)
   await expect(page).toHaveURL(/\/my-store$/)
-  await expect(page.getByRole('heading', { name: 'River Noodle Bar' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening), Sam/ })).toBeVisible()
+  await expect(page.getByText('River Noodle Bar')).toBeVisible()
   await expect(page.getByText('12 River Rd')).toBeVisible()
   await expect(page).toHaveTitle('River Noodle Bar')
 })
@@ -55,7 +56,7 @@ test('AC 12.1 + 13.1: an inspector registers, logs in, and lands on the store li
   await signIn(page, inspector)
 
   await expect(page).toHaveURL(/\/stores$/)
-  await expect(page.getByRole('heading', { name: 'Stores' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Registered stores' })).toBeVisible()
   const stores = page.getByRole('list', { name: 'Stores' })
   await expect(stores).toContainText('Blue Plate Diner')
   await expect(stores).toContainText('Harbor Noodle House')
@@ -181,7 +182,9 @@ test('signing out ends the session', async ({ page }) => {
   await signIn(page, inspector)
   await expect(page).toHaveURL(/\/stores$/)
 
-  await page.getByRole('button', { name: 'Sign out' }).click()
+  // The workspace sidebar shows its labels, including Log out, while the pointer is over it.
+  await page.getByRole('complementary', { name: 'Inspector workspace' }).hover()
+  await page.getByRole('button', { name: 'Log out' }).click()
   await expect(page).toHaveURL(/\/login$/)
   await page.goto('/stores')
   await expect(page).toHaveURL(/\/login$/)
