@@ -43,6 +43,15 @@ public class InspectorController {
     return inspector.history(storeId);
   }
 
+  @GetMapping("/api/stores/{storeId}/inspections/draft")
+  public ResponseEntity<InspectionDetailResponse> draft(
+      @PathVariable long storeId, @AuthenticationPrincipal Jwt jwt) {
+    return inspector
+        .draft(storeId, currentUser.require(jwt))
+        .map(ResponseEntity::ok)
+        .orElseGet(() -> ResponseEntity.noContent().build());
+  }
+
   /** AC 1.1: 201 for a new draft, 200 when the caller's existing draft is resumed. */
   @PostMapping("/api/stores/{storeId}/inspections")
   public ResponseEntity<InspectionDetailResponse> start(

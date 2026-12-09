@@ -13,9 +13,9 @@ async function openMyTicket(page, requirement) {
   await page.getByLabel('Password', { exact: true }).fill(BLUE_PLATE_OWNER.password)
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page).toHaveURL(/\/my-store$/)
-  await page.getByRole('link', { name: 'View remediation tickets' }).click()
-  await page.getByRole('link', { name: requirement }).click()
-  await expect(page).toHaveURL(/\/my-store\/tickets\/\d+$/)
+  await page.getByRole('region', { name: 'Store overview' }).getByRole('link', { name: 'View all tickets' }).click()
+  await page.getByRole('listitem').filter({ hasText: requirement }).getByRole('link').click()
+  await expect(page).toHaveURL(/\/my-store\/tickets\/\d+(#evidence-form-heading)?$/)
   await expect(page.getByRole('region', { name: 'Flagged issue' }).getByText(requirement)).toBeVisible()
 }
 
@@ -55,7 +55,7 @@ test('AC 5.1: the evidence form is offered on an open ticket and not on one awai
   await expect(form.getByRole('button', { name: 'Send evidence' })).toBeEnabled()
 
   await page.getByRole('link', { name: 'Back to my tickets' }).click()
-  await page.getByRole('link', { name: CUTTING_BOARDS }).click()
+  await page.getByRole('listitem').filter({ hasText: CUTTING_BOARDS }).getByRole('link', { name: 'View' }).click()
   await expect(remediation(page).getByText('Awaiting review')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Your evidence' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Send evidence of the fix' })).toHaveCount(0)

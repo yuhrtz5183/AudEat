@@ -284,7 +284,7 @@ export default function MyTicket() {
   }
 
   return (
-    <HomeShell title={status === 'notFound' ? 'Ticket not found' : 'Remediation ticket'}>
+    <HomeShell title={status === 'notFound' ? 'Ticket not found' : 'Remediation ticket'} skipOwnerTicketCount={!/^\d+$/.test(ticketId)}>
       {status === 'loading' ? <p className="lede">Loading the ticket…</p> : null}
       {status === 'notFound' ? <p className="lede">Ticket not found.</p> : null}
       {status === 'error' ? (

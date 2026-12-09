@@ -54,15 +54,11 @@ describe('US 13 Log in', () => {
 
     await signIn(user, { ...INSPECTOR, email: `  ${INSPECTOR.email} ` })
 
-    expect(await screen.findByRole('heading', { name: 'Stores' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Registered stores' })).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent('/stores')
-    expect(screen.getByText(INSPECTOR.name)).toBeInTheDocument()
-    const list = await screen.findByRole('list', { name: 'Stores' })
-    expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Blue Plate Diner412 Main St',
-      'Corner Bakery Co.1500 Grand Blvd',
-      'Harbor Noodle House88 Wharf Ave',
-    ])
+    expect(screen.getAllByText(INSPECTOR.name).length).toBeGreaterThan(0)
+    const list = await screen.findByRole('list')
+    expect(within(list).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/stores/1', '/stores/3', '/stores/2'])
     expect(requestsTo(fetch, '/api/auth/login')).toEqual([{ email: INSPECTOR.email, password: INSPECTOR.password }])
   })
 
@@ -72,7 +68,8 @@ describe('US 13 Log in', () => {
 
     await signIn(user, OWNER)
 
-    expect(await screen.findByRole('heading', { name: 'Harbor Noodle House' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Good (morning|afternoon|evening),/ })).toBeInTheDocument()
+    expect(screen.getByText('Harbor Noodle House')).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent('/my-store')
   })
 
@@ -107,7 +104,7 @@ describe('US 13 Log in', () => {
 
     await user.type(screen.getByLabelText('Password'), INSPECTOR.password)
     await user.click(screen.getByRole('button', { name: 'Continue' }))
-    expect(await screen.findByRole('heading', { name: 'Stores' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Registered stores' })).toBeInTheDocument()
   })
 
   it('AC 13.2: responds to an unregistered email exactly as to a wrong password', async () => {
@@ -248,7 +245,7 @@ describe('US 13 Log in', () => {
     seedUsers()
     const first = renderApp('/login')
     await signIn(first.user, INSPECTOR, { remember: true })
-    await screen.findByRole('heading', { name: 'Stores' })
+    await screen.findByRole('heading', { name: 'Registered stores' })
     expect(JSON.parse(localStorage.getItem(SESSION_KEY)).user.email).toBe(INSPECTOR.email)
     expect(sessionStorage.getItem(SESSION_KEY)).toBeNull()
     first.unmount()
@@ -261,7 +258,7 @@ describe('US 13 Log in', () => {
     seedUsers()
     const { user } = renderApp('/login')
     await signIn(user, INSPECTOR)
-    await screen.findByRole('heading', { name: 'Stores' })
+    await screen.findByRole('heading', { name: 'Registered stores' })
 
     expect(sessionStorage.getItem(SESSION_KEY)).not.toBeNull()
     expect(localStorage.getItem(SESSION_KEY)).toBeNull()

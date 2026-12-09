@@ -169,7 +169,8 @@ describe("a store owner sees one remediation ticket's details (AC 4.2)", () => {
     stubApi({ today: TODAY })
     signInAs('otherOwner')
     const { user } = renderApp('/my-store/tickets')
-    await user.click(await screen.findByRole('link', { name: 'There is no sign of pests.' }))
+    const resolvedRow = await screen.findByText('There is no sign of pests.')
+    await user.click(within(resolvedRow.closest('li')).getByRole('link', { name: 'View' }))
 
     const followUps = await screen.findByRole('region', { name: 'Follow-up inspections' })
     expect(fact(followUps, 'Result')).toHaveTextContent('Issue fixed')

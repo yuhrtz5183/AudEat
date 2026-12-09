@@ -50,7 +50,8 @@ describe("a store owner opens one of their store's inspections (US 9)", () => {
     const inspection = seededInspection(backend, 1, '2026-10-25')
     signInAs('owner')
     const { user } = renderApp('/my-store/inspections')
-    const history = await screen.findByRole('list', { name: 'Inspections' })
+    await screen.findByRole('heading', { name: 'Inspections' })
+    const history = screen.getByRole('heading', { name: 'Inspections' }).closest('section').querySelector('ul')
     const newest = within(history).getAllByRole('listitem')[0]
     expect(within(newest).getByText('Oct 25, 2026')).toBeInTheDocument()
 
@@ -262,7 +263,7 @@ describe("a store owner opens one of their store's inspections (US 9)", () => {
     signInAs('inspector')
     renderApp(`/my-store/inspections/${id}`)
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Stores' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Registered stores' })).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/stores$/)
     expect(requestsTo(fetch, `/api/my-store/inspections/${id}`)).toHaveLength(0)
   })

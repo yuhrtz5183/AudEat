@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { renderApp, requestsTo, signInAs, stubApi } from '../test/renderApp.jsx'
 
@@ -17,8 +17,9 @@ describe('owners cannot open inspector pages (AC 9.2, 15.2)', () => {
       'You are not authorized to view this page.',
     )
     expect(screen.getByTestId('location')).toHaveTextContent('/my-store')
-    expect(screen.getByRole('heading', { name: 'Blue Plate Diner' })).toBeInTheDocument()
-    expect(await screen.findByText('5 open remediation tickets')).toBeInTheDocument()
+    expect(await screen.findByText('Blue Plate Diner')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Good (morning|afternoon|evening), Bea/ })).toBeInTheDocument()
+    expect(within(screen.getByRole('link', { name: /Open tickets/ })).getByText('5')).toBeInTheDocument()
     expect(screen.queryByText('Corner Bakery Co.')).not.toBeInTheDocument()
     expect(screen.queryByText('Harbor Noodle House')).not.toBeInTheDocument()
     expect(requestsTo(fetch, api)).toHaveLength(0)
@@ -29,8 +30,8 @@ describe('owners cannot open inspector pages (AC 9.2, 15.2)', () => {
     signInAs('owner')
     renderApp('/my-store')
 
-    expect(screen.getByRole('heading', { name: 'Blue Plate Diner' })).toBeInTheDocument()
-    expect(await screen.findByText('5 open remediation tickets')).toBeInTheDocument()
+    expect(await screen.findByText('Blue Plate Diner')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Good (morning|afternoon|evening), Bea/ })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

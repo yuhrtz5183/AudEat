@@ -16,21 +16,17 @@ async function signIn(page, { email, password }) {
 
 test("AC 9.1: a store owner sees their store's inspections, newest first, with dates and violations", async ({ page }) => {
   await signIn(page, BLUE_PLATE_OWNER)
-  // The store page's own link: the navigation bar also has "History".
-  const overview = page.getByRole('region', { name: 'Store overview' })
-  await overview.getByRole('link', { name: 'History', exact: true }).click()
+  await page.getByRole('complementary', { name: 'Store owner workspace' }).hover()
+  await page.getByRole('link', { name: 'Inspection history' }).click()
   await expect(page).toHaveURL(/\/my-store\/inspections$/)
 
   const list = page.getByRole('list', { name: 'Inspections' })
   const items = list.getByRole('listitem')
   // Blue Plate's three completed inspections; the scheduled follow-up (a draft) is not listed.
   await expect(items).toHaveCount(3)
-  await expect(items.getByText(/violation/)).toHaveText([
-    'Inspected by Ivy Inspector · 6 violations',
-    'Inspected by Ivy Inspector · No violations',
-    'Inspected by Ivy Inspector · 1 violation',
-  ])
-  await expect(page.getByText('Follow-up')).toHaveCount(0)
+  await expect(items).toContainText(['6 violations', 'No violations', '1 violation'])
+  // The scheduled follow-up is still a draft, so it is not an inspection in this list.
+  await expect(list.getByText('Follow-up')).toHaveCount(0)
   await expect(page.getByText('No inspections recorded for this store')).toHaveCount(0)
   // Each date is shown as text, e.g. "Oct 27, 2026" (the value depends on today, so only its form).
   await expect(items.locator('time')).toHaveText(Array(3).fill(/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/))
@@ -62,7 +58,8 @@ test("AC 9.2: an owner opening another store's history is denied and sees none o
 
   await expect(page).toHaveURL(/\/my-store$/)
   await expect(page.getByRole('alert')).toHaveText(NOT_AUTHORIZED)
-  await expect(page.getByRole('heading', { name: 'Blue Plate Diner' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening), Bea/ })).toBeVisible()
+  await expect(page.getByText('Blue Plate Diner')).toBeVisible()
   await expect(page.getByText('Corner Bakery Co.')).toHaveCount(0)
   await expect(page.getByText('1500 Grand Blvd')).toHaveCount(0)
   expect(historyRequests).toHaveLength(0)

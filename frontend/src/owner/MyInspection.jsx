@@ -29,7 +29,7 @@ export default function MyInspection() {
   const flaggedCount = results.filter((result) => result.compliant === false).length
   const visibleResults = filter === 'flagged' ? results.filter((result) => result.compliant === false) : results
   return (
-    <HomeShell title={inspection?.storeName ?? 'Inspection details'}>
+    <HomeShell title={inspection?.storeName ?? 'Inspection details'} skipOwnerTicketCount={!/^\d+$/.test(inspectionId)}>
       {state.status === 'loading' ? <p className="lede">Loading inspection…</p> : null}
       {state.status === 'notFound' ? <p className="lede">Inspection not found.</p> : null}
       {state.status === 'error' ? <p className="lede">Couldn't load this inspection. Try again later.</p> : null}
