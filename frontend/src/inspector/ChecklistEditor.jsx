@@ -21,8 +21,6 @@ export default function ChecklistEditor({ inspection, onSubmitted }) {
   const [saving, setSaving] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const markedCount = lines.filter((line) => line.compliant === true || line.compliant === false).length
-  const compliantCount = lines.filter((line) => line.compliant === true).length
-  const flaggedCount = lines.filter((line) => line.compliant === false).length
   const progressPercent = lines.length > 0 ? Math.round((markedCount / lines.length) * 100) : 0
   const activeLine = lines[Math.min(activeIndex, Math.max(lines.length - 1, 0))]
   const activeMessage = activeLine ? lineError(errors, activeLine.id) : null

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { MOCK_TOKENS } from '../../mock/seed.js'
 import { localToday } from '../owner/dates.js'
@@ -107,10 +107,13 @@ describe('US 3 Create a remediation ticket', () => {
     const draft = backend.handle('POST', '/api/stores/3/inspections', {}, { authorization }).body
     const { user } = renderApp(`/inspections/${draft.id}`)
 
-    const flagged = await screen.findAllByRole('radio', { name: 'Flagged' })
-    const compliant = screen.getAllByRole('radio', { name: 'Compliant' })
-    await user.click(flagged[0])
-    for (const choice of compliant.slice(1)) await user.click(choice)
+    const checkpoints = await screen.findByRole('complementary', { name: 'Inspection checkpoints' })
+    const steps = Array.from(checkpoints.querySelectorAll('button'))
+    for (const [index, step] of steps.entries()) {
+      await user.click(step)
+      await user.click(screen.getByRole('radio', { name: index === 0 ? /Violation/ : /Pass/ }))
+      await waitFor(() => expect(screen.getByRole('button', { name: /Save & continue|Submit inspection/ })).toBeEnabled())
+    }
     await user.click(screen.getByRole('button', { name: 'Submit inspection' }))
 
     await user.type(await screen.findByLabelText('Required remediation'), REMEDIATION)

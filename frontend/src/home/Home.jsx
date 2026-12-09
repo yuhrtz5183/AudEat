@@ -6,7 +6,7 @@ import { ROLE_HOME } from '../auth/roles.js'
 import { useStores } from '../auth/useStores.js'
 import { formatDate } from '../owner/dates.js'
 import { violationsText } from '../owner/MyInspections.jsx'
-import { fetchMyTickets } from '../api/owner.js'
+import { fetchMyStore } from '../api/owner.js'
 
 // The inspector's store pages (US 14), plus the shell every signed-in page uses.
 const STORE_SELECTION_REQUIRED = 'Select a store before starting an inspection.'
@@ -64,8 +64,8 @@ function useOwnerTicketCount(enabled) {
   useEffect(() => {
     if (!enabled) return undefined
     let active = true
-    fetchMyTickets().then((tickets) => {
-      if (active) setCount(tickets.filter((ticket) => ticket.status !== 'approved').length)
+    fetchMyStore().then((store) => {
+      if (active) setCount(store.openTicketCount)
     }, () => {
       if (active) setCount(null)
     })
@@ -75,14 +75,15 @@ function useOwnerTicketCount(enabled) {
   return count
 }
 
-export function HomeShell({ title, children, hideTitle = false, hideSidebar = false }) {
+export function HomeShell({ title, children, hideTitle = false, hideSidebar = false, ownerTicketCount: providedOwnerTicketCount, skipOwnerTicketCount = false }) {
   const { user, signOut } = useAuth()
   const [sidebarHovered, setSidebarHovered] = useState(false)
   const navItems = NAV_LINKS[user.role] ?? []
   const isInspector = user.role === 'inspector'
   const hasWorkspaceSidebar = (isInspector || user.role === 'owner') && !hideSidebar
   const inspectorTicketCount = useInspectorTicketCount(isInspector)
-  const ownerTicketCount = useOwnerTicketCount(user.role === 'owner')
+  const loadedOwnerTicketCount = useOwnerTicketCount(user.role === 'owner' && !skipOwnerTicketCount && !Number.isFinite(providedOwnerTicketCount))
+  const ownerTicketCount = Number.isFinite(providedOwnerTicketCount) ? providedOwnerTicketCount : loadedOwnerTicketCount
 
   useEffect(() => {
     document.title = title
@@ -223,7 +224,7 @@ export function InspectorHome() {
             <label className="registry-status"><span className="sr-only">Filter by status</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="open">Open tickets</option><option value="overdue">Overdue</option><option value="awaiting">Awaiting review</option><option value="clear">No open issues</option><option value="due">Inspection due</option></select></label>
             <span className="registry-result-count">{visibleStores.length} {visibleStores.length === 1 ? 'store' : 'stores'}</span>
           </div>
-          {visibleStores.length ? <ul className="registry-list">{visibleStores.map((store) => {
+          {visibleStores.length ? <ul className="registry-list" aria-label="Stores">{visibleStores.map((store) => {
             const history = storeInspectionHistory(store.id)
             const latestInspection = history[0]
             const status = storeStatus(store)
@@ -540,7 +541,7 @@ export function StoreDetails() {
           <div className="store-profile-panels">
             <section className="store-profile-panel" aria-labelledby="store-history-heading">
               <header><div><span>History</span><h2 id="store-history-heading">Recent inspections</h2></div><Link to={`/stores/${store.id}/inspections`}>View all <span aria-hidden="true">→</span></Link></header>
-              {recentInspections.length ? <ul className="store-profile-list">{recentInspections.map((inspection) => <li key={inspection.id}><Link to={`/inspections/${inspection.id}`}><span className={`store-inspection-icon ${inspection.violationCount > 0 ? 'warning' : 'success'}`} aria-hidden="true">{inspection.violationCount > 0 ? '⚠' : '✓'}</span><span className="store-inspection-copy"><strong>{inspection.followUp ? 'Follow-up inspection' : 'Routine inspection'}</strong><small>{formatDate(inspection.inspectionDate)}</small></span><span className={`store-inspection-result ${inspection.violationCount > 0 ? 'flagged' : ''}`}>{violationsText(inspection.violationCount)}</span><span className="store-inspection-arrow" aria-hidden="true">›</span></Link></li>)}</ul> : <p className="store-profile-empty">No inspection history yet.</p>}
+              {recentInspections.length ? <ul className="store-profile-list" aria-label="Recent inspections">{recentInspections.map((inspection) => <li key={inspection.id}><Link to={`/inspections/${inspection.id}`}><span className={`store-inspection-icon ${inspection.violationCount > 0 ? 'warning' : 'success'}`} aria-hidden="true">{inspection.violationCount > 0 ? '⚠' : '✓'}</span><span className="store-inspection-copy"><strong>{inspection.followUp ? 'Follow-up inspection' : 'Routine inspection'}</strong><small>{formatDate(inspection.inspectionDate)}</small></span><span className={`store-inspection-result ${inspection.violationCount > 0 ? 'flagged' : ''}`}>{violationsText(inspection.violationCount)}</span><span className="store-inspection-arrow" aria-hidden="true">›</span></Link></li>)}</ul> : <p className="store-profile-empty">No inspection history yet.</p>}
             </section>
             <section className="store-profile-panel" aria-labelledby="store-tickets-heading">
               <header><div><span>Remediation</span><h2 id="store-tickets-heading">Open tickets</h2></div></header>

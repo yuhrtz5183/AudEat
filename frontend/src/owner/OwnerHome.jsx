@@ -54,7 +54,7 @@ export default function OwnerHome() {
   const latest = inspections?.[0]
 
   return (
-    <HomeShell title={store?.name ?? user.storeName ?? 'My store'} hideTitle>
+    <HomeShell title={store?.name ?? user.storeName ?? 'My store'} hideTitle ownerTicketCount={store?.openTicketCount} skipOwnerTicketCount>
       {notAuthorized ? <p className="alert" role="alert">{NOT_AUTHORIZED}</p> : null}
       {status === 'loading' ? <p className="lede">Loading your store…</p> : null}
       {status === 'error' ? <p className="lede">Couldn't load your store. <button type="button" className="text-button" onClick={retry}>Try again</button></p> : null}

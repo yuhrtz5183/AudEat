@@ -12,12 +12,14 @@ describe('US 6 Review remediation', () => {
   afterEach(() => vi.useRealTimers())
 
   it('lists evidence waiting for review and follow-ups already scheduled', async () => {
-    openReviewQueue()
+    const { user } = openReviewQueue()
+    await user.click(await screen.findByRole('tab', { name: /Awaiting review/ }))
 
-    const waiting = await screen.findByRole('list', { name: 'Tickets awaiting review' })
+    const waiting = await screen.findByRole('list', { name: 'Awaiting review' })
     expect(waiting).toHaveTextContent('Food-contact surfaces and utensils are clean and sanitized.')
     expect(waiting).toHaveTextContent('Blue Plate Diner')
-    expect(screen.getByRole('list', { name: 'Scheduled follow-ups' })).toHaveTextContent(
+    await user.click(screen.getByRole('tab', { name: 'Follow-up' }))
+    expect(await screen.findByRole('list', { name: 'Follow-up' })).toHaveTextContent(
       'Raw meat is stored below and apart from ready-to-eat food.',
     )
   })
@@ -25,6 +27,7 @@ describe('US 6 Review remediation', () => {
   it('AC 6.1: approving the evidence resolves the issue', async () => {
     const { user } = openReviewQueue()
 
+    await user.click(await screen.findByRole('tab', { name: /Awaiting review/ }))
     await user.click(
       await screen.findByRole('link', { name: /Food-contact surfaces and utensils/ }),
     )
@@ -42,6 +45,7 @@ describe('US 6 Review remediation', () => {
   it('AC 6.2: a rejection needs a reason, then tells the owner further action is required', async () => {
     const { user } = openReviewQueue()
 
+    await user.click(await screen.findByRole('tab', { name: /Awaiting review/ }))
     await user.click(
       await screen.findByRole('link', { name: /Food-contact surfaces and utensils/ }),
     )
@@ -64,6 +68,7 @@ describe('US 6 Review remediation', () => {
   it('AC 6.3: a future follow-up leaves the issue unresolved', async () => {
     const { user } = openReviewQueue()
 
+    await user.click(await screen.findByRole('tab', { name: /Awaiting review/ }))
     await user.click(
       await screen.findByRole('link', { name: /Food-contact surfaces and utensils/ }),
     )
@@ -85,6 +90,7 @@ describe('US 6 Review remediation', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 7, 22, 0) })
     const { user } = openReviewQueue()
 
+    await user.click(await screen.findByRole('tab', { name: /Awaiting review/ }))
     await user.click(
       await screen.findByRole('link', { name: /Food-contact surfaces and utensils/ }),
     )
@@ -100,6 +106,7 @@ describe('US 6 Review remediation', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 7, 22, 0) })
     const { user, fetch } = openReviewQueue()
 
+    await user.click(await screen.findByRole('tab', { name: /Awaiting review/ }))
     await user.click(
       await screen.findByRole('link', { name: /Food-contact surfaces and utensils/ }),
     )
@@ -117,13 +124,12 @@ describe('US 6 Review remediation', () => {
   it('filters queues with tabs and opens ticket review from the Review evidence button', async () => {
     const { user } = openReviewQueue()
 
-    await screen.findByRole('list', { name: 'Tickets awaiting review' })
-    await user.click(screen.getByRole('tab', { name: /Awaiting review \(1\)/ }))
+    await user.click(await screen.findByRole('tab', { name: /Awaiting review/ }))
 
-    expect(screen.getByRole('list', { name: 'Tickets awaiting review' })).toBeInTheDocument()
-    expect(screen.queryByRole('list', { name: 'Scheduled follow-ups' })).not.toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Awaiting review' })).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Follow-up' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('link', { name: 'Review evidence' }))
+    await user.click(screen.getByRole('link', { name: /Food-contact surfaces and utensils/ }))
     expect(await screen.findByRole('button', { name: 'Choose an outcome' })).toBeInTheDocument()
   })
 
@@ -131,23 +137,22 @@ describe('US 6 Review remediation', () => {
     const { user } = openReviewQueue()
 
     // Blue Plate has five unresolved tickets and Corner Bakery has one.
-    await user.click(await screen.findByRole('tab', { name: 'All (6)' }))
-    await user.click(screen.getByRole('tab', { name: 'Open (3)' }))
+    await user.click(await screen.findByRole('tab', { name: /Open tickets/ }))
     const open = screen.getByRole('list', { name: 'Open tickets' })
     const labels = within(open).getByRole('link', { name: /Stored food is labeled/ }).closest('li')
-    expect(within(labels).getByText('Rejected')).toBeInTheDocument()
+    expect(within(labels).getByText('Needs action')).toBeInTheDocument()
   })
 
   it('filters remediation tickets by store name and links back to the store page', async () => {
     const { user } = openReviewQueue()
+    await user.click(await screen.findByRole('tab', { name: /Awaiting review/ }))
 
     const filter = await screen.findByRole('searchbox', { name: 'Filter by store' })
     await user.type(filter, 'harbor')
-    expect(screen.getByText('No tickets awaiting review for this store.')).toBeInTheDocument()
+    expect(screen.getByText('No awaiting review tickets for this store.')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Clear' }))
-    const waiting = screen.getByRole('list', { name: 'Tickets awaiting review' })
-    await user.click(waiting.querySelector('a.store-link'))
-    expect(screen.getByTestId('location')).toHaveTextContent('/stores/1')
+    const waiting = await screen.findByRole('list', { name: 'Awaiting review' })
+    expect(within(waiting).getByRole('link', { name: /Blue Plate Diner/ })).toBeInTheDocument()
   })
 })

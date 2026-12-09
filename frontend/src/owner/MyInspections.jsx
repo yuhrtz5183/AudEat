@@ -70,7 +70,7 @@ export default function MyInspections() {
   const recentCount = inspections.filter((inspection) => new Date(`${inspection.inspectionDate}T00:00:00`) >= rangeStart).length
 
   return (
-    <HomeShell title={store?.name ?? 'Inspection history'} hideTitle>
+    <HomeShell title={store?.name ?? 'Inspection history'} hideTitle ownerTicketCount={status === 'ready' ? openTickets.length : undefined} skipOwnerTicketCount>
       {status === 'loading' ? <p className="lede">Loading your inspection history…</p> : null}
       {status === 'error' ? <p className="lede">Couldn't load your store history. <button type="button" className="text-button" onClick={retry}>Try again</button></p> : null}
       {store ? <>
@@ -84,7 +84,7 @@ export default function MyInspections() {
         <div className="store-profile-panels">
           <section className="store-profile-panel" aria-labelledby="owner-history-heading">
             <header><div><span>History</span><h2 id="owner-history-heading">Inspections</h2></div></header>
-            {inspections.length ? <ul className="store-profile-list">{inspections.map((inspection) => <InspectionRow key={inspection.id} inspection={inspection} />)}</ul> : <p className="store-profile-empty">{NO_INSPECTIONS}</p>}
+            {inspections.length ? <ul className="store-profile-list" aria-label="Inspections">{inspections.map((inspection) => <InspectionRow key={inspection.id} inspection={inspection} />)}</ul> : <p className="store-profile-empty">{NO_INSPECTIONS}</p>}
           </section>
           <section className="store-profile-panel" aria-labelledby="owner-remediation-heading">
             <header><div><span>Remediation</span><h2 id="owner-remediation-heading">Open tickets</h2></div></header>

@@ -78,8 +78,8 @@ describe('US 12 Create an account', () => {
     // The account carries the new store: signing in lands on it.
     await user.type(screen.getByLabelText('Password'), ADA.password)
     await user.click(screen.getByRole('button', { name: 'Continue' }))
-    expect(await screen.findByRole('heading', { name: 'River Noodle Bar' })).toBeInTheDocument()
-    expect(await screen.findByText('12 River Rd')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Good (morning|afternoon|evening), Sam/ })).toBeInTheDocument()
+    expect(screen.getByText('River Noodle Bar')).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent('/my-store')
   })
 

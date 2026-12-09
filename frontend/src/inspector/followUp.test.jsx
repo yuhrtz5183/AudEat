@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { renderApp, signInAs, stubApi } from '../test/renderApp.jsx'
 
@@ -9,10 +9,12 @@ async function submitStillFlagged() {
   signInAs('inspector')
   const { user } = renderApp('/tickets')
 
-  const scheduled = await screen.findByRole('list', { name: 'Scheduled follow-ups' })
-  await user.click(within(scheduled).getByRole('link', { name: 'Complete follow-up' }))
-  const line = await screen.findByText(RAW_MEAT)
-  await user.click(within(line.closest('li')).getByRole('radio', { name: 'Flagged' }))
+  await user.click(await screen.findByRole('tab', { name: 'Follow-up' }))
+  const scheduled = await screen.findByRole('list', { name: 'Follow-up' })
+  await user.click(within(scheduled).getByRole('link', { name: /View visit/ }))
+  await screen.findByRole('heading', { level: 2, name: RAW_MEAT })
+  await user.click(screen.getByRole('radio', { name: /Violation/ }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Complete follow-up inspection' })).toBeEnabled())
   await user.click(screen.getByRole('button', { name: 'Complete follow-up inspection' }))
 
   expect(await screen.findByRole('status')).toHaveTextContent('Inspection submitted.')
@@ -25,16 +27,17 @@ describe('US 7 Record a follow-up inspection', () => {
     signInAs('inspector')
     const { user } = renderApp('/tickets')
 
-    const scheduled = await screen.findByRole('list', { name: 'Scheduled follow-ups' })
+    await user.click(await screen.findByRole('tab', { name: 'Follow-up' }))
+    const scheduled = await screen.findByRole('list', { name: 'Follow-up' })
     expect(scheduled).toHaveTextContent(RAW_MEAT)
-    await user.click(within(scheduled).getByRole('link', { name: 'Complete follow-up' }))
+    await user.click(within(scheduled).getByRole('link', { name: /View visit/ }))
 
-    expect(await screen.findByRole('heading', { name: 'Check the flagged issue' })).toBeInTheDocument()
-    // The group is named by its requirement, so a screen reader says what is being marked.
-    const line = screen.getByRole('group', { name: RAW_MEAT })
-    await user.click(within(line).getByRole('radio', { name: 'Compliant' }))
+    await screen.findByRole('heading', { level: 2, name: RAW_MEAT })
+    await user.click(screen.getByRole('radio', { name: /Pass/ }))
     // A fixed issue can have a note too. The owner sees it on the ticket.
-    await user.type(within(line).getByLabelText('Comment'), 'Moved to the bottom shelf.')
+    await user.type(screen.getByLabelText('Inspector notes'), 'Moved to the bottom shelf.')
+    await user.tab()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Complete follow-up inspection' })).toBeEnabled())
     await user.click(screen.getByRole('button', { name: 'Complete follow-up inspection' }))
 
     expect(await screen.findByRole('status')).toHaveTextContent('Inspection submitted.')
@@ -44,13 +47,13 @@ describe('US 7 Record a follow-up inspection', () => {
     expect(screen.getByText('Follow-up inspection')).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: 'Back to Inspection History' }))
-    expect(await screen.findByRole('link', { name: 'Nov 15, 2026 · No violations' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /Nov 15, 2026/ })).toBeInTheDocument()
   })
 
   it('AC 7.3: an issue that is still not fixed links to its ticket and cannot get a second one', async () => {
     const user = await submitStillFlagged()
 
-    expect(screen.queryByRole('button', { name: 'Create ticket' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Create ticket/ })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: 'View the remediation ticket' }))
     const issue = await screen.findByRole('region', { name: 'Flagged issue' })

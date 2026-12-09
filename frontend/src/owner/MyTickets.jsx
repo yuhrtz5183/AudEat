@@ -25,8 +25,9 @@ function TicketRow({ ticket }) {
   const awaiting = ticket.status === 'awaiting_review'
   const approved = ticket.status === 'approved'
   const label = ticket.overdue && !approved ? 'Overdue' : awaiting ? 'Awaiting review' : needsAction ? 'Needs action' : approved ? 'Approved' : 'Open'
-  const action = needsAction ? 'Submit evidence' : awaiting || approved ? 'View' : 'Open ticket'
-  const destination = needsAction ? `/my-store/tickets/${ticket.id}#evidence-form-heading` : `/my-store/tickets/${ticket.id}`
+  const canSubmit = ticket.status === 'open' || needsAction
+  const action = canSubmit ? 'Submit evidence' : 'View'
+  const destination = canSubmit ? `/my-store/tickets/${ticket.id}#evidence-form-heading` : `/my-store/tickets/${ticket.id}`
   const detail = awaiting
     ? ticket.submittedAt ? `Submitted ${formatDate(ticket.submittedAt)}` : 'Evidence submitted for review'
     : approved
@@ -55,7 +56,7 @@ export default function MyTickets() {
   const visible = selectedFilter === 'open' ? open : selectedFilter === 'needs-action' ? needsAction : selectedFilter === 'resolved' ? resolved : tickets
 
   return (
-    <HomeShell title="Remediation tickets" hideTitle>
+    <HomeShell title="Remediation tickets" hideTitle ownerTicketCount={status === 'ready' ? open.length : undefined} skipOwnerTicketCount>
       <header className="owner-tickets-heading"><p>{user.storeName || tickets[0]?.storeName || 'Your store'}</p><h1>Remediation tickets</h1><span>Resolve food safety issues and track evidence reviews.</span></header>
       {status === 'loading' ? <p className="lede">Loading your tickets…</p> : null}
       {status === 'error' ? <p className="lede">Couldn't load your tickets. <button type="button" className="text-button" onClick={retry}>Try again</button></p> : null}

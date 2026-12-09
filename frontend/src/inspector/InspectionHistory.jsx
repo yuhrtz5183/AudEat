@@ -120,7 +120,7 @@ export default function InspectionHistory() {
           {filteredInspections.length ? (
             <section className="history-table" aria-label="Inspection records">
               <div className="history-table-head"><span>Inspection</span><span>Inspector</span><span>Outcome</span><span>Remediation</span><span aria-hidden="true"/></div>
-              <ul>{filteredInspections.map((inspection) => <InspectionRow key={inspection.id} inspection={inspection} tickets={tickets} />)}</ul>
+              <ul aria-label="Inspections">{filteredInspections.map((inspection) => <InspectionRow key={inspection.id} inspection={inspection} tickets={tickets} />)}</ul>
             </section>
           ) : <p className="history-empty" role="status">{inspections.length === 0 ? NO_INSPECTIONS : 'No inspections match this filter.'}</p>}
         </>
