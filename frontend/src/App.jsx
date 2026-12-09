@@ -2,7 +2,7 @@ import { Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthContext.jsx'
 import AuthPage from './auth/AuthPage.jsx'
 import { Fallback, GuestOnly, RequireRole } from './auth/guards.jsx'
-import { InspectionWithoutStore, InspectorHome, StoreDetails } from './home/Home.jsx'
+import { InspectionWithoutStore, InspectorHome, InspectorInspections, InspectorOverview, StoreDetails } from './home/Home.jsx'
 import LandingPage from './home/LandingPage.jsx'
 import InspectionHistory from './inspector/InspectionHistory.jsx'
 import InspectionPage from './inspector/InspectionPage.jsx'
@@ -28,7 +28,9 @@ export default function App() {
           </Route>
         </Route>
         <Route element={<RequireRole role="inspector" />}>
+          <Route path="/overview" element={<InspectorOverview />} />
           <Route path="/stores" element={<InspectorHome />} />
+          <Route path="/inspections" element={<InspectorInspections />} />
           <Route path="/stores/:storeId" element={<StoreDetails />} />
           <Route path="/stores/:storeId/inspections/new" element={<StartInspection />} />
           <Route path="/stores/:storeId/inspections" element={<InspectionHistory />} />

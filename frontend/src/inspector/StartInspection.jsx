@@ -40,7 +40,7 @@ export default function StartInspection() {
   }
 
   return (
-    <HomeShell title="New inspection">
+    <HomeShell title="New inspection" hideTitle={Boolean(inspection)} hideSidebar={Boolean(inspection)}>
       {stores.status === 'loading' || (store && !inspection && !failed) ? (
         <p className="lede">
           {store ? (
@@ -63,9 +63,7 @@ export default function StartInspection() {
           }
         />
       ) : null}
-      <Link className="text-button back-link" to={store ? `/stores/${store.id}` : '/stores'}>
-        Back to {store ? 'store' : 'stores'}
-      </Link>
+      {!inspection ? <Link className="text-button back-link" to={store ? `/stores/${store.id}` : '/stores'}>Back to {store ? 'store' : 'stores'}</Link> : null}
     </HomeShell>
   )
 }

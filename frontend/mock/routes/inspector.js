@@ -41,6 +41,25 @@ export const inspectorRoutes = [
       return { status: 200, body: inspectionDetail(db, inspection, today) }
     },
   },
+  {
+    method: 'GET',
+    pattern: /^\/api\/stores\/(?<storeId>[^/]+)\/inspections\/draft$/,
+    role: 'inspector',
+    handler({ db, user, today }, { storeId }) {
+      const store = findById(db.stores, storeId)
+      if (!store) throw notFound('Store not found.')
+      const draft = db.inspections.find(
+        (inspection) =>
+          String(inspection.storeId) === String(store.id) &&
+          inspection.inspectorId === user.id &&
+          inspection.status === 'draft' &&
+          inspection.followUpOfResultId === null,
+      )
+      return draft
+        ? { status: 200, body: inspectionDetail(db, draft, today) }
+        : { status: 204 }
+    },
+  },
   // US 1: one regular draft per inspector per store. 201 when created, 200 when resumed.
   {
     method: 'POST',

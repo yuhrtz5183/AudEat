@@ -247,6 +247,17 @@ public class InspectorService {
     return inspections.findHistory(storeId);
   }
 
+  /** The caller's unfinished regular inspection for this store, without creating one. */
+  public Optional<InspectionDetailResponse> draft(long storeId, UserAccount caller) {
+    if (!stores.existsById(storeId)) {
+      throw new NotFound("Store not found.");
+    }
+    return inspections
+        .findFirstByStoreIdAndInspectorIdAndStatusAndFollowUpOfIsNull(
+            storeId, caller.getId(), InspectionStatus.DRAFT)
+        .map(inspectionViews::detail);
+  }
+
   /**
    * One inspection. A draft the caller may not edit is the same 404 as a missing id, matching the
    * mock API.

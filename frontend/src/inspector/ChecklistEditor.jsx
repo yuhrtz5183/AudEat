@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { ApiError } from '../api/client.js'
 import { deleteIssuePhoto, submitInspection, updateResult, uploadIssuePhoto } from '../api/inspector.js'
 import Photo from '../components/Photo.jsx'
@@ -18,10 +19,13 @@ export default function ChecklistEditor({ inspection, onSubmitted }) {
   const [formError, setFormError] = useState(null)
   const [pending, setPending] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [activeIndex, setActiveIndex] = useState(0)
   const markedCount = lines.filter((line) => line.compliant === true || line.compliant === false).length
   const compliantCount = lines.filter((line) => line.compliant === true).length
   const flaggedCount = lines.filter((line) => line.compliant === false).length
   const progressPercent = lines.length > 0 ? Math.round((markedCount / lines.length) * 100) : 0
+  const activeLine = lines[Math.min(activeIndex, Math.max(lines.length - 1, 0))]
+  const activeMessage = activeLine ? lineError(errors, activeLine.id) : null
 
   function replace(saved) {
     setLines((current) => current.map((line) => (line.id === saved.id ? { ...line, ...saved } : line)))
@@ -161,14 +165,12 @@ export default function ChecklistEditor({ inspection, onSubmitted }) {
     }
   }
 
-  async function onSubmit(event) {
-    event.preventDefault()
+  async function submitDraft() {
     if (pending) return
     const unmarked = lines.filter((line) => line.compliant !== true && line.compliant !== false)
     if (unmarked.length > 0) {
       setErrors(Object.fromEntries(unmarked.map((line) => [`results.${line.id}`, 'Mark this requirement.'])))
-      const first = document.getElementById(`mark-${unmarked[0].id}-compliant`)
-      first?.focus()
+      setActiveIndex(lines.findIndex((line) => line.id === unmarked[0].id))
       return
     }
     setPending(true)
@@ -187,165 +189,90 @@ export default function ChecklistEditor({ inspection, onSubmitted }) {
     }
   }
 
+  async function onSubmit(event) {
+    event.preventDefault()
+    await submitDraft()
+  }
+
+  function continueCheckpoint() {
+    if (pending || saving || !activeLine) return
+    if (activeLine.compliant !== true && activeLine.compliant !== false) {
+      setErrors((current) => ({ ...current, [`results.${activeLine.id}`]: 'Mark this requirement.' }))
+      return
+    }
+    if (activeIndex === lines.length - 1) submitDraft()
+    else setActiveIndex((index) => Math.min(index + 1, lines.length - 1))
+  }
+
   return (
-    <form className="checklist-editor" onSubmit={onSubmit} noValidate>
-      {isFollowUp ? (
-        <div className="follow-up-checklist-intro">
-          <span className="review-step">Follow-up inspection</span>
-          <h2>Check the flagged issue</h2>
-          <p>Mark whether the original issue has been fixed. Add a note or photo if it is still flagged.</p>
-        </div>
-      ) : null}
-      <div className="checklist-progress" aria-live="polite">
-        <div className="checklist-progress-row">
-          <span>
-            {inspection.storeName ? (
-              <>
-                <strong>{inspection.storeName}</strong> ·{' '}
-              </>
-            ) : null}
-            <strong>{markedCount}</strong> of {lines.length} {isFollowUp ? 'checks complete' : 'requirements marked'}
-          </span>
-          <div className="checklist-progress-actions">
-            {saving ? <span className="checklist-saving">Saving…</span> : null}
-          </div>
-        </div>
-        <div className="checklist-progress-track" aria-hidden="true">
-          <div className="checklist-progress-fill" style={{ width: `${progressPercent}%` }} />
-        </div>
-      </div>
-      <ul className="ticket-list" aria-label="Checklist">
-        {lines.map((line, index) => {
-          const message = lineError(errors, line.id)
-          const cardClass =
-            line.compliant === false
-              ? 'ticket-card checklist-card-flagged'
-              : line.compliant === true
-                ? 'ticket-card checklist-card-compliant'
-                : 'ticket-card'
-          return (
-            <li key={line.id} className={cardClass}>
-              <fieldset aria-labelledby={`requirement-${line.id}`}>
-                <div className="checklist-item-row">
-                  <legend id={`requirement-${line.id}`} className="ticket-issue">
-                    {index + 1}. {line.requirement}
-                  </legend>
-                  <div className="mark-grid">
-                    <label className="mark-card mark-card-compliant">
-                      <input
-                        id={`mark-${line.id}-compliant`}
-                        type="radio"
-                        name={`mark-${line.id}`}
-                        checked={line.compliant === true}
-                        onChange={() => choose(line, true)}
-                      />
-                      <span>Compliant</span>
-                    </label>
-                    <label className="mark-card mark-card-flagged">
-                      <input
-                        type="radio"
-                        name={`mark-${line.id}`}
-                        checked={line.compliant === false}
-                        onChange={() => choose(line, false)}
-                      />
-                      <span>Flagged</span>
-                    </label>
-                  </div>
+    <div className="inspection-session">
+      <header className="inspection-session-header">
+        <Link to={`/stores/${inspection.storeId}`} aria-label="Back to store">← Exit inspection</Link>
+        <div><p>{isFollowUp ? 'Follow-up inspection' : 'Routine inspection'}</p><h1>{inspection.storeName}</h1></div>
+        <span className={saving ? 'inspection-save-state saving' : 'inspection-save-state'}><i/>{saving ? 'Saving…' : 'Changes saved'}</span>
+      </header>
+      <main className="inspection-session-body">
+        <aside className="inspection-stepper" aria-label="Inspection checkpoints">
+          <header><span>{markedCount} of {lines.length} complete</span><strong>{progressPercent}%</strong></header>
+          <div className="inspection-stepper-track"><span style={{ width: `${progressPercent}%` }}/></div>
+          <ol>
+            {lines.map((line, index) => {
+              const complete = line.compliant === true || line.compliant === false
+              const selected = activeIndex === index
+              return <li key={line.id}><button type="button" className={`inspection-step${selected ? ' selected' : ''}${line.compliant === false ? ' flagged' : ''}`} aria-current={selected ? 'step' : undefined} onClick={() => setActiveIndex(index)}><span className={`inspection-step-mark${complete ? ' complete' : ''}${line.compliant === false ? ' flagged' : ''}`}>{complete ? line.compliant === false ? '!' : '✓' : index + 1}</span><span><strong>{line.requirement}</strong><small>{complete ? line.compliant === false ? 'Violation' : 'Passed' : 'Not completed'}</small></span>{errors[`results.${line.id}`] ? <i className="inspection-step-error" aria-label="Needs an answer"/> : null}</button></li>
+            })}
+          </ol>
+        </aside>
+
+        <form className="inspection-checkpoint" onSubmit={onSubmit} noValidate>
+          {activeLine ? (
+            <>
+              <header className="inspection-checkpoint-heading"><span>Checkpoint {activeIndex + 1} of {lines.length}</span><h2>{activeLine.requirement}</h2><p>Review this requirement and record what you observed.</p></header>
+              <fieldset className="inspection-result-fieldset" aria-labelledby={`requirement-${activeLine.id}`}>
+                <legend id={`requirement-${activeLine.id}`}>Inspection result</legend>
+                <div className="inspection-result-options">
+                  <label className={`inspection-result-option pass${activeLine.compliant === true ? ' selected' : ''}`}>
+                    <input id={`mark-${activeLine.id}-compliant`} type="radio" name={`mark-${activeLine.id}`} checked={activeLine.compliant === true} onChange={() => choose(activeLine, true)} />
+                    <span className="inspection-radio-mark"/><span><strong>Pass</strong><small>Meets food safety requirements</small></span>
+                  </label>
+                  <label className={`inspection-result-option violation${activeLine.compliant === false ? ' selected' : ''}`}>
+                    <input type="radio" name={`mark-${activeLine.id}`} checked={activeLine.compliant === false} onChange={() => choose(activeLine, false)} />
+                    <span className="inspection-radio-mark"/><span><strong>Violation</strong><small>Requires corrective action</small></span>
+                  </label>
                 </div>
-                {line.compliant === false || line.comment != null || isFollowUp ? (
-                  <div className="checklist-flagged-body">
-                    <div className={errors.comment ? 'field invalid checklist-note' : 'field checklist-note'}>
-                      <label htmlFor={`comment-${line.id}`}>Comment</label>
-                      <textarea
-                        id={`comment-${line.id}`}
-                        rows={2}
-                        placeholder="Describe what you observed…"
-                        value={line.comment ?? ''}
-                        onChange={(event) => editComment(line, event.target.value)}
-                        onBlur={() => onCommentBlur(line)}
-                      />
-                    </div>
-                    {line.compliant === false ? (
-                      <div className="field photo-upload checklist-photo">
-                        <span className="field-label">
-                          Evidence photos ({line.photoIds?.length ?? 0}/5)
-                        </span>
-                        <div className="checklist-photo-strip">
-                          {line.photoIds && line.photoIds.length > 0 ? (
-                            <ul className="photo-list checklist-photo-list" aria-label="Evidence photos">
-                              {line.photoIds.map((id) => (
-                                <li key={id}>
-                                  <Photo id={id} alt="Issue photo" onDelete={() => onDeletePhoto(line, id)} />
-                                </li>
-                              ))}
-                            </ul>
-                          ) : null}
-                          {(line.photoIds?.length ?? 0) < 5 ? (
-                            <label
-                              htmlFor={`photo-${line.id}`}
-                              className={[
-                                'photo-add-tile',
-                                (line.photoIds?.length ?? 0) === 0 ? 'photo-add-tile-empty' : '',
-                                uploadingId === line.id ? 'disabled' : '',
-                              ]
-                                .filter(Boolean)
-                                .join(' ')}
-                            >
-                              {(line.photoIds?.length ?? 0) > 0 ? 'Add photo' : 'Add a photo'}
-                            </label>
-                          ) : null}
-                          <input
-                            id={`photo-${line.id}`}
-                            className="sr-only"
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp"
-                            disabled={uploadingId === line.id || (line.photoIds?.length ?? 0) >= 5}
-                            onChange={(event) => onUploadPhoto(line, event)}
-                          />
-                        </div>
-                        {uploadingId === line.id ? <p className="lede">Uploading photo…</p> : null}
-                        {photoErrors[line.id] ? <p className="error">{photoErrors[line.id]}</p> : null}
-                        {(line.photoIds?.length ?? 0) >= 5 ? <p className="lede">Maximum 5 photos reached.</p> : null}
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-                {message ? <p className="error">{message}</p> : null}
               </fieldset>
-            </li>
-          )
-        })}
-      </ul>
-      {formError ? <p className="alert" role="alert">{formError}</p> : null}
-      <div className="checklist-footer-card">
-        {markedCount > 0 ? (
-          <div className="checklist-summary-pills">
-            <span className="badge badge-compliant">{compliantCount} compliant</span>
-            <span className={flaggedCount > 0 ? 'badge badge-flagged' : 'badge'}>
-              {flaggedCount} flagged
-            </span>
-          </div>
-        ) : (
-          <span className="lede">{isFollowUp ? 'Mark every check to complete the follow-up.' : 'Mark every requirement to submit.'}</span>
-        )}
-        <div className="checklist-footer-actions">
-          {markedCount > 0 ? (
-            <button
-              type="button"
-              className="text-button reset-draft-btn"
-              disabled={pending || saving}
-              // Keep focus in the comment: leaving it starts a save that would disable this button.
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={resetDraft}
-            >
-              Reset draft
-            </button>
-          ) : null}
-          <button type="submit" className="submit" disabled={pending}>
-            {pending ? 'Submitting…' : isFollowUp ? 'Complete follow-up inspection' : 'Submit inspection'}
-          </button>
-        </div>
-      </div>
-    </form>
+              {activeLine.compliant === false || activeLine.comment != null || isFollowUp ? (
+                <div className="inspection-checkpoint-details">
+                  <div className={activeMessage ? 'field invalid checklist-note' : 'field checklist-note'}>
+                    <div className="inspection-notes-heading"><label htmlFor={`comment-${activeLine.id}`}>Inspector notes</label>{activeLine.compliant === false ? <span>Recommended for violations</span> : null}</div>
+                    <textarea id={`comment-${activeLine.id}`} rows={4} placeholder="Describe what you observed…" value={activeLine.comment ?? ''} onChange={(event) => editComment(activeLine, event.target.value)} onBlur={() => onCommentBlur(activeLine)} />
+                  </div>
+                  {activeLine.compliant === false ? (
+                    <div className="inspection-photo-section">
+                      <div><strong>Photos</strong><small>Attach clear evidence of your observation.</small></div>
+                      <div className="checklist-photo-strip">
+                        {activeLine.photoIds?.length ? <ul className="photo-list checklist-photo-list" aria-label="Evidence photos">{activeLine.photoIds.map((id) => <li key={id}><Photo id={id} alt="Issue photo" onDelete={() => onDeletePhoto(activeLine, id)} /></li>)}</ul> : null}
+                        {(activeLine.photoIds?.length ?? 0) < 5 ? <label htmlFor={`photo-${activeLine.id}`} className={`photo-add-tile${uploadingId === activeLine.id ? ' disabled' : ''}`}>{uploadingId === activeLine.id ? 'Uploading…' : 'Add photo'}</label> : null}
+                        <input id={`photo-${activeLine.id}`} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploadingId === activeLine.id || (activeLine.photoIds?.length ?? 0) >= 5} onChange={(event) => onUploadPhoto(activeLine, event)} />
+                      </div>
+                      {photoErrors[activeLine.id] ? <p className="error">{photoErrors[activeLine.id]}</p> : null}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+              {activeMessage ? <p className="error" role="alert">{activeMessage}</p> : null}
+            </>
+          ) : <p className="lede">This inspection has no checkpoints.</p>}
+          {formError ? <p className="alert" role="alert">{formError}</p> : null}
+          <footer className="inspection-checkpoint-footer">
+            <div className="inspection-checkpoint-footer-left">
+              <button type="button" className="inspection-secondary-button" disabled={activeIndex === 0 || pending} onClick={() => setActiveIndex((index) => Math.max(index - 1, 0))}>Previous</button>
+              {markedCount > 0 ? <button type="button" className="text-button reset-draft-btn" disabled={pending || saving} onMouseDown={(event) => event.preventDefault()} onClick={resetDraft}>Reset draft</button> : null}
+            </div>
+            <button type="button" className="inspection-primary-button" disabled={pending || saving} onClick={continueCheckpoint}>{pending ? 'Submitting…' : activeIndex === lines.length - 1 ? isFollowUp ? 'Complete follow-up inspection' : 'Submit inspection' : 'Save & continue'} <span aria-hidden="true">→</span></button>
+          </footer>
+        </form>
+      </main>
+    </div>
   )
 }

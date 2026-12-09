@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { fetchTickets } from '../api/inspector.js'
+import { fetchTicket, fetchTickets } from '../api/inspector.js'
 import { HomeShell } from '../home/Home.jsx'
-import { TicketDeadline, TicketStatus } from '../owner/TicketStatus.jsx'
+import { formatDate } from '../owner/dates.js'
 
-const LOADING = { status: 'loading', open: [], overdue: [], awaiting: [], followUps: [] }
+const LOADING = { status: 'loading', open: [], overdue: [], awaiting: [], followUps: [], approved: [] }
 
 function byDeadline(a, b) {
   return a.deadline.localeCompare(b.deadline) || a.id - b.id
@@ -23,12 +23,23 @@ function useQueues() {
       fetchTickets('overdue'),
       fetchTickets('awaiting_review'),
       fetchTickets('follow_up_scheduled'),
+      fetchTickets('approved'),
     ]).then(
-      ([open, rejected, overdue, awaiting, followUps]) => {
+      async ([open, rejected, overdue, awaiting, followUps, approved]) => {
         if (!active) return
-        // Both wait for the owner. The card's status tells them apart.
-        const waitingForOwner = [...open, ...rejected].toSorted(byDeadline)
-        setState({ status: 'ready', open: waitingForOwner, overdue, awaiting, followUps })
+        const awaitingDetails = await Promise.allSettled(awaiting.map((ticket) => fetchTicket(ticket.id)))
+        if (!active) return
+        const detailById = new Map(awaitingDetails
+          .filter((result) => result.status === 'fulfilled')
+          .map((result) => [String(result.value.id), result.value]))
+        const detailedAwaiting = awaiting.map((ticket) => {
+          const detail = detailById.get(String(ticket.id))
+          const pendingSubmission = detail?.submissions?.find((submission) => submission.decision === null)
+          return { ...ticket, pendingSubmission }
+        })
+        // Overdue and rejected tickets are still open actions; remove duplicates across queues.
+        const openById = new Map([...open, ...rejected, ...overdue].map((ticket) => [String(ticket.id), ticket]))
+        setState({ status: 'ready', open: [...openById.values()].toSorted(byDeadline), overdue, awaiting: detailedAwaiting, followUps, approved })
       },
       () => {
         if (active) setState({ ...LOADING, status: 'error' })
@@ -42,103 +53,100 @@ function useQueues() {
   return { ...state, retry: () => setAttempt((current) => current + 1) }
 }
 
-function TicketAction({ ticket }) {
-  if (ticket.followUpInspectionId) {
+function TicketRow({ ticket, tab }) {
+  if (tab === 'awaiting') {
+    const submission = ticket.pendingSubmission
+    const submittedAgo = submission?.submittedAt ? relativeSubmitted(submission.submittedAt) : 'Evidence submitted'
+    const photoCount = submission?.evidencePhotoIds?.length ?? 0
+    const initial = ticket.storeName?.trim()?.[0]?.toLocaleUpperCase() ?? '?'
     return (
-      <Link className="action-link ticket-card-action" to={`/inspections/${ticket.followUpInspectionId}`}>
-        Complete follow-up
-      </Link>
+      <li>
+        <Link className="awaiting-ticket-row" to={`/tickets/${ticket.id}`}>
+          <span className="awaiting-store-avatar" aria-hidden="true">{initial}</span>
+          <span className="awaiting-ticket-copy"><small>{ticket.storeName}</small><strong>{ticket.issue.requirement}</strong><span>{submittedAgo}</span></span>
+          <span className="awaiting-photo-count"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h3l1.5-2h7L17 7h3v12H4z"/><circle cx="12" cy="13" r="3"/></svg>{photoCount} {photoCount === 1 ? 'photo' : 'photos'}</span>
+          <span className="awaiting-ticket-deadline">{ticket.deadline ? `Due ${formatDate(ticket.deadline)}` : 'No due date'}</span>
+          <span className="awaiting-review-button">Review</span>
+        </Link>
+      </li>
     )
   }
-  if (ticket.status === 'awaiting_review') {
-    return (
-      <Link className="action-link ticket-card-action" to={`/tickets/${ticket.id}`}>
-        Review evidence
-      </Link>
-    )
-  }
-  return null
-}
 
-function TicketCard({ ticket }) {
+  const destination = tab === 'followUps' && ticket.followUpInspectionId
+    ? `/inspections/${ticket.followUpInspectionId}`
+    : `/tickets/${ticket.id}`
+  const label = ticket.overdue && tab === 'open'
+    ? 'Overdue'
+    : tab === 'overdue'
+      ? 'Overdue'
+    : tab === 'open'
+      ? ticket.status === 'rejected' ? 'Needs action' : 'Open'
+      : tab === 'awaiting'
+        ? 'Awaiting review'
+        : tab === 'followUps'
+          ? 'Follow-up scheduled'
+          : 'Approved'
+  const timing = tab === 'open' || tab === 'overdue'
+    ? ticket.deadline ? `Due ${formatDate(ticket.deadline)}` : 'No due date'
+    : tab === 'followUps'
+      ? ticket.followUpDate ? `Visit ${formatDate(ticket.followUpDate)}` : 'Visit scheduled'
+      : tab === 'awaiting'
+        ? `Inspection ${formatDate(ticket.inspectionDate)}`
+        : `Inspection ${formatDate(ticket.inspectionDate)}`
+  const action = tab === 'awaiting' ? 'Review' : tab === 'followUps' ? 'View visit' : tab === 'approved' ? 'View ticket' : 'Open ticket'
+
   return (
-    <li className="ticket-card">
-      <Link className="ticket-title" to={`/tickets/${ticket.id}`}>
-        {ticket.issue.requirement}
+    <li>
+      <Link className="remediation-ticket-row" to={destination}>
+        <span className={`remediation-ticket-status ${ticket.overdue || tab === 'overdue' ? 'overdue' : tab}`}>{label}</span>
+        <span className="remediation-ticket-copy"><strong>{ticket.issue.requirement}</strong><small>{ticket.storeName} · {ticket.issue.comment || ticket.status.replaceAll('_', ' ')}</small></span>
+        <span className="remediation-ticket-date">{timing}</span>
+        <span className="remediation-ticket-action">{action} <span aria-hidden="true">→</span></span>
       </Link>
-      <p className="store-address">
-        {ticket.storeId ? (
-          <Link className="store-link" to={`/stores/${ticket.storeId}`}>
-            {ticket.storeName}
-          </Link>
-        ) : (
-          ticket.storeName
-        )}
-      </p>
-      {ticket.issue.comment ? <p>{ticket.issue.comment}</p> : null}
-      <dl className="ticket-facts">
-        <div>
-          <dt>Status</dt>
-          <dd>
-            <TicketStatus ticket={ticket} />
-          </dd>
-        </div>
-        <div>
-          <dt>Deadline</dt>
-          <dd>
-            <TicketDeadline ticket={ticket} />
-          </dd>
-        </div>
-      </dl>
-      <TicketAction ticket={ticket} />
     </li>
   )
 }
 
-function Queue({ id, title, tickets, empty, label, badgeClass = '' }) {
-  return (
-    <section className="queue-section" aria-labelledby={id}>
-      <h2 id={id} className="queue-heading">
-        <span>{title}</span>
-        <span className={badgeClass ? `badge ${badgeClass}` : 'badge'}>{tickets.length}</span>
-      </h2>
-      {tickets.length === 0 ? (
-        <p className="lede">{empty}</p>
-      ) : (
-        <ul className="ticket-list" aria-label={label}>
-          {tickets.map((ticket) => (
-            <TicketCard key={ticket.id} ticket={ticket} />
-          ))}
-        </ul>
-      )}
-    </section>
-  )
+function relativeSubmitted(value) {
+  const elapsedMinutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000))
+  if (elapsedMinutes < 60) return `Submitted ${elapsedMinutes} ${elapsedMinutes === 1 ? 'min' : 'mins'} ago`
+  const elapsedHours = Math.floor(elapsedMinutes / 60)
+  if (elapsedHours < 24) return `Submitted ${elapsedHours} ${elapsedHours === 1 ? 'hr' : 'hrs'} ago`
+  const elapsedDays = Math.floor(elapsedHours / 24)
+  return elapsedDays === 1 ? 'Submitted yesterday' : `Submitted ${elapsedDays} days ago`
 }
 
-const TABS = ['all', 'open', 'overdue', 'awaiting', 'followUps']
+const TABS = ['open', 'overdue', 'awaiting', 'followUps', 'approved']
+const TAB_COPY = {
+  open: { label: 'Open tickets', heading: 'Open tickets', empty: 'No open tickets need action.' },
+  overdue: { label: 'Overdue', heading: 'Overdue', empty: 'No tickets are overdue.' },
+  awaiting: { label: 'Awaiting review', heading: 'Awaiting review', empty: 'No evidence is waiting for review.' },
+  followUps: { label: 'Follow-up', heading: 'Follow-up', empty: 'No follow-up inspections are scheduled.' },
+  approved: { label: 'Approved', heading: 'Approved', empty: 'No tickets have been approved yet.' },
+}
 
 // Overdue tickets (US 11), evidence waiting for review (US 6), and scheduled follow-ups (AC 7.3).
 export default function ReviewQueue() {
   const location = useLocation()
-  const initialTab = TABS.includes(location.state?.tab) ? location.state.tab : 'all'
+  const requestedTab = location.state?.tab
+  const initialTab = TABS.includes(requestedTab) ? requestedTab : 'open'
   const [tab, setTab] = useState(initialTab)
   const [storeQuery, setStoreQuery] = useState(location.state?.storeName ?? '')
-  const { status, open, overdue, awaiting, followUps, retry } = useQueues()
+  const { status, open, overdue, awaiting, followUps, approved, retry } = useQueues()
   const normalizedStore = storeQuery.trim().toLocaleLowerCase()
   const matchesStore = (ticket) =>
     normalizedStore === '' || ticket.storeName.toLocaleLowerCase().includes(normalizedStore)
   // Overdue is a derived view of open tickets; keep those cards in their own queue.
-  const filteredOpen = open.filter((ticket) => !ticket.overdue && matchesStore(ticket))
+  const filteredOpen = open.filter(matchesStore)
   const filteredOverdue = overdue.filter(matchesStore)
   const filteredAwaiting = awaiting.filter(matchesStore)
   const filteredFollowUps = followUps.filter(matchesStore)
-  // An overdue ticket can also be waiting for review or a follow-up. Count it once.
-  const total = new Set(
-    [...filteredOpen, ...filteredOverdue, ...filteredAwaiting, ...filteredFollowUps].map((ticket) => ticket.id),
-  ).size
+  const filteredApproved = approved.filter(matchesStore)
+  const tabTickets = { open: filteredOpen, overdue: filteredOverdue, awaiting: filteredAwaiting, followUps: filteredFollowUps, approved: filteredApproved }[tab]
 
   return (
-    <HomeShell title="Remediation tickets">
+    <HomeShell title="Tickets" hideTitle>
+      <header className="tickets-page-heading"><p>Remediation</p><h1>Tickets</h1><span>Track open corrective actions and review evidence submitted by store owners.</span></header>
       {status === 'loading' ? <p className="lede">Loading tickets…</p> : null}
       {status === 'error' ? (
         <p className="lede">
@@ -169,99 +177,15 @@ export default function ReviewQueue() {
           </div>
 
           <div className="queue-tabs" role="tablist" aria-label="Filter remediation tickets">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'all'}
-              className={tab === 'all' ? 'queue-tab active' : 'queue-tab'}
-              onClick={() => setTab('all')}
-            >
-              All ({total})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'open'}
-              className={tab === 'open' ? 'queue-tab active' : 'queue-tab'}
-              onClick={() => setTab('open')}
-            >
-              Open ({filteredOpen.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'overdue'}
-              className={tab === 'overdue' ? 'queue-tab active' : 'queue-tab'}
-              onClick={() => setTab('overdue')}
-            >
-              Overdue ({filteredOverdue.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'awaiting'}
-              className={tab === 'awaiting' ? 'queue-tab active' : 'queue-tab'}
-              onClick={() => setTab('awaiting')}
-            >
-              Awaiting review ({filteredAwaiting.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'followUps'}
-              className={tab === 'followUps' ? 'queue-tab active' : 'queue-tab'}
-              onClick={() => setTab('followUps')}
-            >
-              Follow-ups ({filteredFollowUps.length})
-            </button>
+            {TABS.map((key) => {
+              const tickets = { open: filteredOpen, overdue: filteredOverdue, awaiting: filteredAwaiting, followUps: filteredFollowUps, approved: filteredApproved }[key]
+              return <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'queue-tab active' : 'queue-tab'} onClick={() => setTab(key)}>{TAB_COPY[key].label}{['open', 'overdue', 'awaiting'].includes(key) ? <span className="queue-tab-count">{tickets.length}</span> : null}</button>
+            })}
           </div>
-
-          {tab === 'all' || tab === 'open' ? (
-            <Queue
-              id="open-tickets"
-              title="Open"
-              tickets={filteredOpen}
-              empty={normalizedStore ? 'No open tickets for this store.' : 'No open tickets.'}
-              label="Open tickets"
-            />
-          ) : null}
-          {tab === 'all' || tab === 'overdue' ? (
-            <Queue
-              id="overdue-tickets"
-              title="Overdue"
-              tickets={filteredOverdue}
-              empty={normalizedStore ? 'No overdue tickets for this store.' : 'No tickets are overdue.'}
-              label="Overdue tickets"
-              badgeClass={filteredOverdue.length > 0 ? 'badge-flagged' : ''}
-            />
-          ) : null}
-          {tab === 'all' || tab === 'awaiting' ? (
-            <Queue
-              id="awaiting-review"
-              title="Awaiting review"
-              tickets={filteredAwaiting}
-              empty={
-                normalizedStore
-                  ? 'No tickets awaiting review for this store.'
-                  : 'No tickets are waiting for review.'
-              }
-              label="Tickets awaiting review"
-              badgeClass={filteredAwaiting.length > 0 ? 'status-pending' : ''}
-            />
-          ) : null}
-          {tab === 'all' || tab === 'followUps' ? (
-            <Queue
-              id="follow-ups-scheduled"
-              title="Follow-ups scheduled"
-              tickets={filteredFollowUps}
-              empty={
-                normalizedStore
-                  ? 'No follow-ups scheduled for this store.'
-                  : 'No follow-ups are scheduled.'
-              }
-              label="Scheduled follow-ups"
-            />
-          ) : null}
+          <ul className={`remediation-ticket-list${tab === 'awaiting' ? ' awaiting-ticket-list' : ''}`} aria-label={TAB_COPY[tab].label}>
+            {tabTickets.map((ticket) => <TicketRow key={ticket.id} ticket={ticket} tab={tab} />)}
+          </ul>
+          {tabTickets.length === 0 ? <p className="remediation-empty">{normalizedStore ? `No ${TAB_COPY[tab].heading.toLocaleLowerCase()} tickets for this store.` : TAB_COPY[tab].empty}</p> : null}
         </>
       ) : null}
     </HomeShell>

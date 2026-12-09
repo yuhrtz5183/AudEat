@@ -43,6 +43,11 @@ export function fetchStoreInspections(storeId) {
   return request(`/api/stores/${storeId}/inspections`)
 }
 
+/** Returns the caller's unfinished regular inspection, or null if none exists. */
+export function fetchStoreDraft(storeId) {
+  return request(`/api/stores/${storeId}/inspections/draft`)
+}
+
 export function createTicket(resultId, { requiredRemediation, deadline }) {
   return request(`/api/results/${resultId}/ticket`, {
     method: 'POST',

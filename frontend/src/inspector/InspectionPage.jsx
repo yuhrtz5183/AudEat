@@ -83,7 +83,7 @@ export default function InspectionPage() {
   const visibleResults = [...filteredResults].sort((a, b) => urgencyRank(a) - urgencyRank(b))
 
   return (
-    <HomeShell title={inspection?.storeName ?? (status === 'notFound' ? 'Inspection not found' : 'Inspection')}>
+    <HomeShell title={inspection?.storeName ?? (status === 'notFound' ? 'Inspection not found' : 'Inspection')} hideTitle={inspection?.status === 'draft'} hideSidebar={inspection?.status === 'draft'}>
       {status === 'loading' ? <p className="lede">Loading the inspection…</p> : null}
       {status === 'notFound' ? <p className="lede">Inspection not found.</p> : null}
       {status === 'error' ? (
@@ -96,7 +96,7 @@ export default function InspectionPage() {
       ) : null}
       {inspection ? (
         <>
-          <p className="lede">
+          {inspection.status !== 'draft' ? <p className="lede">
             <time dateTime={inspection.inspectionDate}>{formatDate(inspection.inspectionDate)}</time>
             {' · '}
             {inspection.inspectorName}
@@ -106,7 +106,7 @@ export default function InspectionPage() {
                 <span className="badge history-badge">Follow-up inspection</span>
               </>
             ) : null}
-          </p>
+          </p> : null}
           {justSubmitted ? (
             <p className="notice" role="status">Inspection submitted.</p>
           ) : null}
@@ -260,9 +260,7 @@ export default function InspectionPage() {
           )}
         </>
       ) : null}
-      <Link className="text-button back-link" to={inspection ? `/stores/${inspection.storeId}/inspections` : '/stores'}>
-        Back to Inspection History
-      </Link>
+      {inspection?.status !== 'draft' ? <Link className="text-button back-link" to={inspection ? `/stores/${inspection.storeId}/inspections` : '/stores'}>Back to Inspection History</Link> : null}
     </HomeShell>
   )
 }
