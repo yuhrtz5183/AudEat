@@ -724,6 +724,106 @@ select {
   .owner-recent-inspection { align-items: flex-start; }
 }
 
+/* Store owner ticket registry */
+.owner-tickets-heading { margin-bottom: 25px; }
+.owner-tickets-heading > p { margin: 0 0 5px; color: #60766e; font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.owner-tickets-heading h1 { margin: 0; color: #111916; font-size: 2.35rem; font-weight: 700; letter-spacing: -.04em; line-height: 1.12; }
+.owner-tickets-heading > span { display: block; margin-top: 6px; color: #6c7d77; font-size: .9rem; }
+.owner-ticket-tabs { gap: 22px; margin: 18px 0 16px; }
+.owner-ticket-tabs .queue-tab { display: inline-flex; align-items: center; gap: 7px; }
+.owner-ticket-tab-count { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: #eaf4ef; color: #087051; font-size: .57rem; }
+.owner-ticket-rows { overflow: hidden; margin: 0; padding: 0; border: 1px solid #d9e2de; border-radius: 11px; background: #fff; list-style: none; }
+.owner-ticket-row { display: grid; grid-template-columns: 132px minmax(190px, 1.2fr) minmax(115px, .8fr) 110px; align-items: center; gap: 13px; min-height: 67px; padding: 10px 19px; }
+.owner-ticket-row + .owner-ticket-row { border-top: 1px solid #e7ece9; }
+.owner-ticket-status-chip { display: inline-flex; align-items: center; justify-self: start; gap: 6px; padding: 5px 9px; border-radius: 999px; background: #f0f2f1; color: #596b63; font-size: .61rem; font-weight: 650; white-space: nowrap; }
+.owner-ticket-status-chip i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.owner-ticket-status-chip.overdue { background: #fdeceb; color: #c5322d; }
+.owner-ticket-status-chip.awaiting { background: #eaf4fb; color: #2672a0; }
+.owner-ticket-status-chip.approved { background: #e9f4ef; color: #167559; }
+.owner-ticket-status-chip.action { background: #fff2df; color: #a75b00; }
+.owner-ticket-row-copy { display: grid; gap: 3px; min-width: 0; }
+.owner-ticket-row-copy strong { overflow: hidden; color: #142f27; font-size: .72rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.owner-ticket-row-copy small { overflow: hidden; color: #71817b; font-size: .61rem; text-overflow: ellipsis; white-space: nowrap; }
+.owner-ticket-row-date { color: #71817b; font-size: .61rem; }
+.owner-ticket-row-action { display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px; color: #087051; font-size: .67rem; font-weight: 650; text-decoration: none; }
+.owner-ticket-row-action:hover { text-decoration: underline; }
+.owner-ticket-empty { margin: 0; padding: 25px 20px; border: 1px solid #d9e2de; border-radius: 11px; background: #fff; color: #71817b; font-size: .78rem; }
+@media (max-width: 760px) {
+  .owner-ticket-row { grid-template-columns: 115px minmax(140px, 1fr) 86px; gap: 8px; padding: 10px 12px; }
+  .owner-ticket-row-date { display: none; }
+}
+@media (max-width: 560px) {
+  .owner-tickets-heading h1 { font-size: 1.85rem; }
+  .owner-ticket-tabs { gap: 14px; }
+  .owner-ticket-row { grid-template-columns: 1fr max-content; gap: 7px 10px; min-height: 78px; }
+  .owner-ticket-status-chip { grid-column: 1; }
+  .owner-ticket-row-copy { grid-column: 1; }
+  .owner-ticket-row-action { grid-column: 2; grid-row: 1 / span 2; }
+}
+
+/* Store owner overview */
+.owner-overview { display: grid; gap: 22px; color: #112d25; }
+.owner-overview-heading > p { margin: 0 0 7px; color: #60766e; font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.owner-overview-heading h1 { margin: 0; color: #111916; font-size: 2.35rem; font-weight: 700; letter-spacing: -.04em; line-height: 1.12; }
+.owner-overview-heading > span { display: block; margin-top: 6px; color: #6c7d77; font-size: .9rem; }
+.owner-priority { display: flex; align-items: center; gap: 17px; min-height: 112px; padding: 20px 23px; border-radius: 13px; background: #702e28; color: #fff; }
+.owner-priority-icon { display: grid; place-items: center; flex: 0 0 42px; width: 42px; height: 42px; border-radius: 11px; background: #89453e; color: #f2c24f; font-size: 1.3rem; }
+.owner-priority > div { min-width: 0; }
+.owner-priority > div > span { color: #f2c24f; font-size: .68rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+.owner-priority h2 { margin: 4px 0 2px; font-size: 1rem; font-weight: 650; }
+.owner-priority p { margin: 0; color: #f0d9d5; font-size: .77rem; }
+.owner-priority > a { display: inline-flex; align-items: center; justify-content: center; gap: 13px; min-height: 42px; margin-left: auto; padding: 0 17px; border-radius: 8px; background: #fff; color: #087051; font-size: .76rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.owner-overview-metrics { display: grid; grid-template-columns: minmax(0, 2fr) minmax(150px, 1fr) minmax(150px, 1fr); gap: 14px; }
+.owner-overview-latest, .owner-overview-metric { display: flex; align-items: center; gap: 13px; min-width: 0; min-height: 96px; padding: 16px 18px; border: 1px solid #d9e2de; border-radius: 11px; background: #fff; color: inherit; text-decoration: none; }
+.owner-overview-latest:hover, .owner-overview-metric:hover { border-color: #a9c8bb; box-shadow: 0 3px 12px #173d3110; }
+.owner-overview-icon { display: grid; place-items: center; flex: 0 0 43px; width: 43px; height: 43px; border-radius: 10px; background: #fff2df; color: #b76500; font-size: 1.15rem; }
+.owner-overview-icon.ticket { background: #fff2df; color: #b76500; }
+.owner-overview-icon.clock { background: #eaf4fb; color: #2672a0; }
+.owner-overview-latest > span:nth-child(2), .owner-overview-metric > span:last-child { display: grid; gap: 3px; min-width: 0; }
+.owner-overview-latest small, .owner-overview-metric small { color: #60766e; font-size: .65rem; }
+.owner-overview-latest strong { color: #142f27; font-size: .77rem; }
+.owner-overview-latest em, .owner-overview-metric em { color: #71817b; font-size: .61rem; font-style: normal; }
+.owner-overview-latest > b { margin-left: auto; color: #087051; font-size: .65rem; white-space: nowrap; }
+.owner-overview-latest > b i { margin-left: 7px; font-style: normal; }
+.owner-overview-metric > span:last-child > strong { color: #112d25; font-size: 1.25rem; line-height: 1; }
+.owner-next-steps { overflow: hidden; border: 1px solid #d9e2de; border-radius: 11px; background: #fff; }
+.owner-next-steps > header { display: flex; align-items: center; justify-content: space-between; min-height: 72px; padding: 13px 20px; border-bottom: 1px solid #e5ebe8; }
+.owner-next-steps > header > div > span { color: #60766e; font-size: .65rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+.owner-next-steps h2 { margin: 3px 0 0; color: #142f27; font-size: .96rem; font-weight: 600; }
+.owner-next-steps > header > a { color: #087051; font-size: .68rem; font-weight: 650; text-decoration: none; white-space: nowrap; }
+.owner-next-steps ul { margin: 0; padding: 0; list-style: none; }
+.owner-next-steps li { display: grid; grid-template-columns: 38px minmax(170px, 1.05fr) minmax(120px, 1fr) max-content; align-items: center; gap: 12px; min-height: 94px; padding: 13px 20px; }
+.owner-next-steps li + li { border-top: 1px solid #e7ece9; }
+.owner-next-steps li.overdue { background: #fffdfa; }
+.owner-ticket-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #fdeceb; color: #c5322d; font-size: 1.1rem; }
+.owner-ticket-icon.awaiting { background: #eaf4fb; color: #2672a0; }
+.owner-ticket-main { display: grid; justify-items: start; gap: 4px; min-width: 0; }
+.owner-ticket-main .store-open-ticket-status { font-size: .58rem; }
+.owner-ticket-main strong { overflow: hidden; max-width: 100%; color: #142f27; font-size: .7rem; text-overflow: ellipsis; }
+.owner-ticket-main small { color: #71817b; font-size: .59rem; }
+.owner-next-steps li > p { margin: 0; color: #71817b; font-size: .6rem; }
+.owner-ticket-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 40px; padding: 0 15px; border-radius: 8px; background: #087051; box-shadow: 0 5px 12px #103d2b1c; color: #fff; font-size: .69rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.owner-ticket-button.secondary { border: 1px solid #d9e2de; background: #fff; box-shadow: none; color: #142f27; }
+.owner-overview-empty { margin: 0; padding: 22px 20px; color: #71817b; font-size: .75rem; }
+@media (max-width: 850px) {
+  .owner-overview-metrics { grid-template-columns: 1fr 1fr; }
+  .owner-overview-latest { grid-column: 1 / -1; }
+  .owner-next-steps li { grid-template-columns: 38px minmax(0, 1fr) max-content; }
+  .owner-next-steps li > p { grid-column: 2; }
+  .owner-ticket-button { grid-column: 3; grid-row: 1 / span 2; }
+}
+@media (max-width: 560px) {
+  .owner-overview-heading h1 { font-size: 1.8rem; }
+  .owner-priority { align-items: flex-start; flex-wrap: wrap; padding: 17px; }
+  .owner-priority > div { flex: 1 1 calc(100% - 60px); }
+  .owner-priority > a { margin-left: 59px; }
+  .owner-overview-metrics { grid-template-columns: 1fr; }
+  .owner-overview-latest { grid-column: auto; }
+  .owner-next-steps li { grid-template-columns: 34px minmax(0, 1fr); }
+  .owner-next-steps li > p { grid-column: 2; }
+  .owner-ticket-button { grid-column: 2; grid-row: auto; justify-self: start; }
+}
+
 .owner-next-action {
   display: grid;
   gap: 5px;

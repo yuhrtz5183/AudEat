@@ -1,130 +1,80 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { fetchMyInspections, fetchMyStore } from '../api/owner.js'
+import { fetchMyInspections, fetchMyStore, fetchMyTickets } from '../api/owner.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { HomeShell } from '../home/Home.jsx'
 import { NOT_AUTHORIZED } from '../remediation/labels.js'
 import { formatDate } from './dates.js'
 
-// Loads the owner's store; retry() refetches after a failure.
 function useMyStore() {
   const [state, setState] = useState({ status: 'loading', store: null })
   const [attempt, setAttempt] = useState(0)
-
   useEffect(() => {
     let active = true
     setState({ status: 'loading', store: null })
     fetchMyStore().then(
-      (store) => {
-        if (active) setState({ status: 'ready', store })
-      },
-      () => {
-        if (active) setState({ status: 'error', store: null })
-      },
+      (store) => { if (active) setState({ status: 'ready', store }) },
+      () => { if (active) setState({ status: 'error', store: null }) },
     )
-    return () => {
-      active = false
-    }
+    return () => { active = false }
   }, [attempt])
-
   return { ...state, retry: () => setAttempt((current) => current + 1) }
 }
 
-function openTicketsText(count) {
-  if (count === 0) return 'No open remediation tickets'
-  return `${count} open remediation ${count === 1 ? 'ticket' : 'tickets'}`
-}
-
-// Owners land on their store (US 15). RequireRole sends them here from inspector pages.
 export default function OwnerHome() {
   const { user } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
   const { status, store, retry } = useMyStore()
-  const [latestInspection, setLatestInspection] = useState(null)
-
-  useEffect(() => {
-    let active = true
-    fetchMyInspections().then(
-      (inspections) => { if (active) setLatestInspection(inspections[0] ?? false) },
-      () => { if (active) setLatestInspection('error') },
-    )
-    return () => { active = false }
-  }, [])
-  // Show the refusal for this visit only: Back or a reload must not repeat it (AC 15.2).
+  const [inspections, setInspections] = useState(null)
+  const [tickets, setTickets] = useState(null)
   const [notAuthorized] = useState(() => Boolean(location.state?.notAuthorized))
 
   useEffect(() => {
-    if (location.state?.notAuthorized) {
-      navigate(location.pathname, { replace: true, state: null })
-    }
+    let active = true
+    fetchMyInspections().then((items) => { if (active) setInspections(items) }, () => { if (active) setInspections([]) })
+    fetchMyTickets().then((items) => { if (active) setTickets(items) }, () => { if (active) setTickets([]) })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (location.state?.notAuthorized) navigate(location.pathname, { replace: true, state: null })
   }, [location, navigate])
 
-  // The session already knows the store's name, so the heading never starts empty.
+  const firstName = user.firstName || user.name?.trim().split(/\s+/)[0] || 'there'
+  const now = new Date()
+  const greeting = now.getHours() < 12 ? 'Good morning' : now.getHours() < 18 ? 'Good afternoon' : 'Good evening'
+  const allTickets = tickets ?? []
+  const openTickets = allTickets.filter((ticket) => ticket.status !== 'approved')
+  const awaitingTickets = openTickets.filter((ticket) => ticket.status === 'awaiting_review')
+  const attentionTickets = [...openTickets].sort((a, b) => {
+    const priority = (ticket) => ticket.overdue ? 0 : ticket.status === 'awaiting_review' ? 1 : ticket.status === 'rejected' ? 2 : 3
+    return priority(a) - priority(b)
+  }).slice(0, 2)
+  const latest = inspections?.[0]
+
   return (
-    <HomeShell title={store?.name ?? user.storeName ?? 'My store'}>
-      {notAuthorized ? (
-        <p className="alert" role="alert">
-          {NOT_AUTHORIZED}
-        </p>
-      ) : null}
+    <HomeShell title={store?.name ?? user.storeName ?? 'My store'} hideTitle>
+      {notAuthorized ? <p className="alert" role="alert">{NOT_AUTHORIZED}</p> : null}
       {status === 'loading' ? <p className="lede">Loading your store…</p> : null}
-      {status === 'error' ? (
-        <p className="lede">
-          Couldn't load your store.{' '}
-          <button type="button" className="text-button" onClick={retry}>
-            Try again
-          </button>
-        </p>
-      ) : null}
+      {status === 'error' ? <p className="lede">Couldn't load your store. <button type="button" className="text-button" onClick={retry}>Try again</button></p> : null}
       {store ? (
-        <>
-          <section className="owner-dashboard" aria-label="Store overview">
-            <div className="owner-dashboard-heading">
-              <span className="owner-dashboard-eyebrow">Store dashboard</span>
-              <span className="owner-store-address">
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" stroke="currentColor" strokeWidth="1.8"/><circle cx="12" cy="10" r="2.3" stroke="currentColor" strokeWidth="1.8"/></svg>
-                {store.address}
-              </span>
-            </div>
-            <p className="ticket-count">{openTicketsText(store.openTicketCount)}</p>
-            <div className="owner-dashboard-metrics">
-              <Link className={store.rejectedCount > 0 ? 'owner-metric owner-metric-alert' : 'owner-metric'} to={store.rejectedCount > 0 ? '/my-store/tickets?filter=needs-action' : '/my-store/tickets'}>
-                <span className="owner-metric-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none"><path d="M12 3 2.8 19h18.4L12 3Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M12 9v4m0 3h.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>
-                </span>
-                <span className="owner-metric-copy"><strong>{store.rejectedCount}</strong><span>{store.rejectedCount === 1 ? 'Ticket needs further action' : 'Tickets need further action'}</span></span>
-              </Link>
-              <Link className="owner-metric" to="/my-store/tickets?filter=open">
-                <span className="owner-metric-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none"><path d="M5 4.5h14A1.5 1.5 0 0 1 20.5 6v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5Z" stroke="currentColor" strokeWidth="1.8"/><path d="M8 9h8M8 13h8M8 17h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
-                </span>
-                <span className="owner-metric-copy"><strong>{Math.max(0, store.openTicketCount - store.rejectedCount)}</strong><span>Other open {store.openTicketCount - store.rejectedCount === 1 ? 'ticket' : 'tickets'}</span></span>
-              </Link>
-            </div>
-            <div className="store-actions">
-              <Link className="action-link" to="/my-store/tickets">
-                View remediation tickets
-              </Link>
-            </div>
-            <div className="owner-recent-inspection">
-              <span className="owner-calendar-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5" width="17" height="16" rx="2" stroke="currentColor" strokeWidth="1.8"/><path d="M7.5 3v4M16.5 3v4M3.5 9h17" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
-              </span>
-              <div>
-                <span className="owner-recent-label">Recent inspection</span>
-                {latestInspection === 'error' ? (
-                  <p>Couldn't load the recent inspection.</p>
-                ) : latestInspection ? (
-                  <p>{formatDate(latestInspection.inspectionDate)} · {latestInspection.followUp ? 'Follow-up' : 'Routine'} · {latestInspection.violationCount === 0 ? 'No violations' : `${latestInspection.violationCount} ${latestInspection.violationCount === 1 ? 'violation' : 'violations'}`}</p>
-                ) : (
-                  <p>{latestInspection === false ? 'No inspection history available.' : 'Loading recent inspection…'}</p>
-                )}
-              </div>
-              <Link className="owner-recent-link" to="/my-store/inspections">History <span aria-hidden="true">→</span></Link>
-            </div>
+        <section className="owner-overview" aria-label="Store overview">
+          <header className="owner-overview-heading"><p>{store.name}</p><h1>{greeting}, {firstName}</h1><span>See what needs attention and track your store’s compliance.</span></header>
+          <section className="owner-overview-metrics" aria-label="Store summary">
+            <Link className="owner-overview-latest" to={latest ? `/my-store/inspections/${latest.id}` : '/my-store/inspections'}><span className={`owner-overview-icon ${latest?.violationCount ? 'warning' : ''}`} aria-hidden="true">⚠</span><span><small>Latest inspection</small><strong>{latest ? latest.violationCount > 0 ? 'Corrective action required' : 'No violations found' : 'No inspection history'}</strong><em>{latest ? `${latest.violationCount} ${latest.violationCount === 1 ? 'finding' : 'findings'} · Inspected ${formatDate(latest.inspectionDate)}` : 'View inspection history'}</em></span><b>View report <i aria-hidden="true">→</i></b></Link>
+            <Link className="owner-overview-metric" to="/my-store/tickets"><span className="owner-overview-icon ticket" aria-hidden="true">▧</span><span><strong>{tickets === null ? '—' : openTickets.length}</strong><small>Open tickets</small><em>{tickets === null ? 'Loading tickets' : `${store.rejectedCount} need action`}</em></span></Link>
+            <Link className="owner-overview-metric" to="/my-store/tickets"><span className="owner-overview-icon clock" aria-hidden="true">◷</span><span><strong>{tickets === null ? '—' : awaitingTickets.length}</strong><small>Awaiting review</small><em>{awaitingTickets.length ? 'Evidence submitted' : 'Nothing waiting for review'}</em></span></Link>
           </section>
-        </>
+          <section className="owner-next-steps" aria-labelledby="owner-next-steps-heading">
+            <header><div><span>Next steps</span><h2 id="owner-next-steps-heading">Tickets requiring attention</h2></div><Link to="/my-store/tickets">View all tickets <span aria-hidden="true">→</span></Link></header>
+            {tickets === null ? <p className="owner-overview-empty">Loading tickets…</p> : attentionTickets.length ? <ul>{attentionTickets.map((ticket) => {
+              const awaiting = ticket.status === 'awaiting_review'
+              const statusLabel = ticket.overdue ? 'Overdue' : awaiting ? 'Awaiting review' : ticket.status === 'rejected' ? 'Needs action' : 'Open'
+              return <li key={ticket.id} className={ticket.overdue ? 'overdue' : ''}><span className={`owner-ticket-icon ${awaiting ? 'awaiting' : ''}`} aria-hidden="true">{awaiting ? '◷' : '⚠'}</span><div className="owner-ticket-main"><span className={`store-open-ticket-status ${ticket.overdue ? 'overdue' : awaiting ? 'awaiting' : ''}`}>{statusLabel}</span><strong>{ticket.issue.requirement}</strong><small>{ticket.deadline ? `${ticket.overdue ? 'Overdue' : 'Due'} ${formatDate(ticket.deadline)} · ` : ''}Ticket #{ticket.id}</small></div><p>{awaiting ? 'Your evidence is with the inspector. No action is needed.' : ticket.requiredRemediation}</p><Link className={awaiting ? 'owner-ticket-button secondary' : 'owner-ticket-button'} to={`/my-store/tickets/${ticket.id}`}>{awaiting ? 'View submission' : 'Submit evidence'} <span aria-hidden="true">→</span></Link></li>
+            })}</ul> : <p className="owner-overview-empty">No tickets need attention right now.</p>}
+          </section>
+        </section>
       ) : null}
     </HomeShell>
   )

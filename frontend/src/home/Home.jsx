@@ -6,6 +6,7 @@ import { ROLE_HOME } from '../auth/roles.js'
 import { useStores } from '../auth/useStores.js'
 import { formatDate } from '../owner/dates.js'
 import { violationsText } from '../owner/MyInspections.jsx'
+import { fetchMyTickets } from '../api/owner.js'
 
 // The inspector's store pages (US 14), plus the shell every signed-in page uses.
 const STORE_SELECTION_REQUIRED = 'Select a store before starting an inspection.'
@@ -16,9 +17,9 @@ const NAV_LINKS = {
     { to: '/tickets', label: 'Tickets' },
   ],
   owner: [
-    { to: '/my-store', label: 'My store', end: true },
-    { to: '/my-store/tickets', label: 'Tickets' },
-    { to: '/my-store/inspections', label: 'History' },
+    { to: '/my-store', label: 'Overview', icon: 'overview', end: true },
+    { to: '/my-store/tickets', label: 'Tickets', icon: 'tickets' },
+    { to: '/my-store/inspections', label: 'Inspection history', icon: 'inspections' },
   ],
 }
 
@@ -57,37 +58,57 @@ function useInspectorTicketCount(enabled) {
   return count
 }
 
+function useOwnerTicketCount(enabled) {
+  const [count, setCount] = useState(null)
+
+  useEffect(() => {
+    if (!enabled) return undefined
+    let active = true
+    fetchMyTickets().then((tickets) => {
+      if (active) setCount(tickets.filter((ticket) => ticket.status !== 'approved').length)
+    }, () => {
+      if (active) setCount(null)
+    })
+    return () => { active = false }
+  }, [enabled])
+
+  return count
+}
+
 export function HomeShell({ title, children, hideTitle = false, hideSidebar = false }) {
   const { user, signOut } = useAuth()
   const [sidebarHovered, setSidebarHovered] = useState(false)
   const navItems = NAV_LINKS[user.role] ?? []
   const isInspector = user.role === 'inspector'
-  const showInspectorSidebar = isInspector && !hideSidebar
+  const hasWorkspaceSidebar = (isInspector || user.role === 'owner') && !hideSidebar
   const inspectorTicketCount = useInspectorTicketCount(isInspector)
+  const ownerTicketCount = useOwnerTicketCount(user.role === 'owner')
 
   useEffect(() => {
     document.title = title
   }, [title])
 
   return (
-    <div className={hideSidebar ? 'home inspection-immersive-home' : isInspector ? 'home inspector-home' : 'home'}>
-      {showInspectorSidebar ? (
+    <div className={hideSidebar ? 'home inspection-immersive-home' : hasWorkspaceSidebar ? 'home inspector-home' : 'home'}>
+      {hasWorkspaceSidebar ? (
         <aside
           className={`inspector-sidebar${sidebarHovered ? ' sidebar-expanded' : ''}`}
-          aria-label="Inspector workspace"
+          aria-label={isInspector ? 'Inspector workspace' : 'Store owner workspace'}
           onMouseEnter={() => setSidebarHovered(true)}
           onMouseLeave={() => setSidebarHovered(false)}
         >
           <div className="sidebar-brand-row">
-            <Link className="sidebar-brand" to="/stores"><span className="brand-mark" aria-hidden="true"><i/><i/><i/></span><span>AudEat</span></Link>
+            <Link className="sidebar-brand" to={ROLE_HOME[user.role]}><span className="brand-mark" aria-hidden="true"><i/><i/><i/></span><span>AudEat</span></Link>
           </div>
           <p className="sidebar-label">Workspace</p>
           <nav className="sidebar-nav" aria-label="Workspace">
-            <NavLink to="/overview" className={({ isActive }) => `sidebar-link${isActive ? ' current' : ''}`}><NavIcon name="overview"/><span>Overview</span></NavLink>
-            <NavLink to="/stores" className={({ isActive }) => `sidebar-link${isActive ? ' current' : ''}`}><NavIcon name="stores"/><span>Stores</span></NavLink>
-            <NavLink to="/tickets" className={({ isActive }) => `sidebar-link${isActive ? ' current' : ''}`}><NavIcon name="tickets"/><span>Tickets</span>{inspectorTicketCount !== null ? <b className="sidebar-count">{inspectorTicketCount}</b> : null}</NavLink>
+            {isInspector ? <>
+              <NavLink to="/overview" className={({ isActive }) => `sidebar-link${isActive ? ' current' : ''}`}><NavIcon name="overview"/><span>Overview</span></NavLink>
+              <NavLink to="/stores" className={({ isActive }) => `sidebar-link${isActive ? ' current' : ''}`}><NavIcon name="stores"/><span>Stores</span></NavLink>
+              <NavLink to="/tickets" className={({ isActive }) => `sidebar-link${isActive ? ' current' : ''}`}><NavIcon name="tickets"/><span>Tickets</span>{inspectorTicketCount !== null ? <b className="sidebar-count">{inspectorTicketCount}</b> : null}</NavLink>
+            </> : navItems.map((item) => <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `sidebar-link${isActive ? ' current' : ''}`}><NavIcon name={item.icon}/><span>{item.label}</span>{item.icon === 'tickets' && ownerTicketCount !== null ? <b className="sidebar-count">{ownerTicketCount}</b> : null}</NavLink>)}
           </nav>
-          <div className="sidebar-account"><p className="sidebar-label">Signed in as</p><div className="sidebar-profile"><span className="profile-avatar" aria-hidden="true">♙</span><div className="profile-copy"><strong>{user.name}</strong><span>Food safety inspector</span></div><button type="button" aria-label="Log out" title="Log out" onClick={signOut}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Log out</span></button></div></div>
+          <div className="sidebar-account"><p className="sidebar-label">Signed in as</p><div className="sidebar-profile"><span className="profile-avatar" aria-hidden="true">♙</span><div className="profile-copy"><strong>{user.name}</strong><span>{isInspector ? 'Food safety inspector' : 'Store owner'}</span></div><button type="button" aria-label="Log out" title="Log out" onClick={signOut}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Log out</span></button></div></div>
         </aside>
       ) : null}
       <header className="home-bar">
@@ -115,7 +136,7 @@ export function HomeShell({ title, children, hideTitle = false, hideSidebar = fa
           </button>
         </div>
       </header>
-      <main className={`home-main${showInspectorSidebar ? ' inspector-main' : ''}${hideSidebar ? ' inspection-immersive-main' : ''}`}>
+      <main className={`home-main${hasWorkspaceSidebar ? ' inspector-main' : ''}${hideSidebar ? ' inspection-immersive-main' : ''}`}>
         {!hideTitle ? <h1>{title}</h1> : null}
         {children}
       </main>
