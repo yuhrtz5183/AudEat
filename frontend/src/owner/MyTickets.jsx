@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { fetchMyTickets } from '../api/owner.js'
 import { HomeShell } from '../home/Home.jsx'
 import { formatDate } from './dates.js'
@@ -30,43 +30,52 @@ function useMyTickets() {
 }
 
 function TicketCard({ ticket }) {
+  const needsAction = ticket.status === 'rejected'
+  // The API counts days past an approved ticket's deadline too, but nothing is due then.
+  const urgentDeadline = ticket.status !== 'approved' && (ticket.overdue || ticket.daysRemaining <= 3)
   return (
-    <li className="ticket-card">
-      <Link className="ticket-title" to={`/my-store/tickets/${ticket.id}`}>
-        {ticket.issue.requirement}
-      </Link>
+    <li className={`ticket-card owner-ticket-card${ticket.status === 'approved' ? ' owner-ticket-resolved' : ''}${needsAction ? ' owner-ticket-needs-action' : ''}`}>
+      <div className="owner-ticket-heading">
+        {needsAction ? (
+          <Link className="ticket-title" to={`/my-store/tickets/${ticket.id}`}>
+            {ticket.issue.requirement}
+          </Link>
+        ) : (
+          <Link className="ticket-title" to={`/my-store/tickets/${ticket.id}`}>
+            {ticket.issue.requirement}
+          </Link>
+        )}
+        <TicketStatus ticket={ticket} />
+      </div>
       <dl className="ticket-facts">
-        <div>
-          <dt>Status</dt>
-          <dd>
-            <TicketStatus ticket={ticket} />
-          </dd>
-        </div>
-        <div>
-          <dt>Deadline</dt>
-          <dd>
-            <TicketDeadline ticket={ticket} />
-          </dd>
-        </div>
-        {ticket.issue.comment ? (
           <div>
-            <dt>Inspector's comment</dt>
-            <dd>{ticket.issue.comment}</dd>
-          </div>
-        ) : null}
-        <div>
-          <dt>Required remediation</dt>
-          <dd>{ticket.requiredRemediation}</dd>
-        </div>
-        {ticket.followUpDate ? (
-          <div>
-            <dt>Follow-up inspection</dt>
+            <dt>Deadline</dt>
             <dd>
-              <time dateTime={ticket.followUpDate}>{formatDate(ticket.followUpDate)}</time>
+              <span className={urgentDeadline ? 'owner-deadline-urgent' : ''}><TicketDeadline ticket={ticket} /></span>
             </dd>
           </div>
-        ) : null}
+          {ticket.issue.comment ? (
+            <div>
+              <dt>Inspector's comment</dt>
+              <dd>{ticket.issue.comment}</dd>
+            </div>
+          ) : null}
+          <div>
+            <dt>Required fix</dt>
+            <dd>{ticket.requiredRemediation}</dd>
+          </div>
+          {ticket.followUpDate ? (
+            <div>
+              <dt>Follow-up inspection</dt>
+              <dd><time dateTime={ticket.followUpDate}>{formatDate(ticket.followUpDate)}</time></dd>
+            </div>
+          ) : null}
       </dl>
+      {needsAction ? (
+        <Link className="owner-ticket-action owner-ticket-action-urgent" to={`/my-store/tickets/${ticket.id}#evidence-form-heading`}>
+          Resubmit evidence <span aria-hidden="true">→</span>
+        </Link>
+      ) : null}
     </li>
   )
 }
@@ -74,9 +83,17 @@ function TicketCard({ ticket }) {
 // The store's tickets in the API's order: open ones by nearest deadline, so overdue ones
 // come first, then approved ones (AC 4.1, 10.1, 10.2).
 export default function MyTickets() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const selectedFilter = ['all', 'open', 'needs-action', 'resolved'].includes(searchParams.get('filter'))
+    ? searchParams.get('filter')
+    : 'all'
   const { status, tickets, retry } = useMyTickets()
   const open = tickets.filter((ticket) => ticket.status !== 'approved')
+  const needsAction = open.filter((ticket) => ticket.status === 'rejected')
   const resolved = tickets.filter((ticket) => ticket.status === 'approved')
+  const visibleOpen = selectedFilter === 'needs-action' ? needsAction : open
+  const showOpen = selectedFilter === 'all' || selectedFilter === 'open' || selectedFilter === 'needs-action'
+  const showResolved = selectedFilter === 'all' || selectedFilter === 'resolved'
 
   return (
     <HomeShell title="Remediation tickets">
@@ -94,17 +111,35 @@ export default function MyTickets() {
       ) : null}
       {status === 'ready' && tickets.length > 0 ? (
         <>
-          <p className="lede">Nearest deadline first.</p>
-          {open.length > 0 ? (
+          <div className="queue-tabs owner-ticket-tabs" role="tablist" aria-label="Filter remediation tickets">
+            {[
+              ['all', 'All', tickets.length],
+              ['open', 'Open', open.length],
+              ['needs-action', 'Further action', needsAction.length],
+              ['resolved', 'Resolved', resolved.length],
+            ].map(([value, label, count]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={selectedFilter === value}
+                className={selectedFilter === value ? 'queue-tab active' : 'queue-tab'}
+                onClick={() => setSearchParams(value === 'all' ? {} : { filter: value })}
+              >
+                {label} ({count})
+              </button>
+            ))}
+          </div>
+          {showOpen && visibleOpen.length > 0 ? (
             <ul className="ticket-list" aria-label="Open tickets">
-              {open.map((ticket) => (
+              {visibleOpen.map((ticket) => (
                 <TicketCard key={ticket.id} ticket={ticket} />
               ))}
             </ul>
-          ) : (
-            <p className="ticket-count">No open remediation tickets</p>
-          )}
-          {resolved.length > 0 ? (
+          ) : showOpen ? (
+            <p className="ticket-count">{selectedFilter === 'needs-action' ? 'No tickets were sent back for further action.' : 'No open remediation tickets.'}</p>
+          ) : null}
+          {showResolved && resolved.length > 0 ? (
             <section className="resolved-tickets" aria-labelledby="resolved-heading">
               <h2 id="resolved-heading">Resolved</h2>
               <ul className="ticket-list" aria-label="Resolved tickets">
@@ -113,6 +148,9 @@ export default function MyTickets() {
                 ))}
               </ul>
             </section>
+          ) : null}
+          {selectedFilter === 'resolved' && resolved.length === 0 ? (
+            <p className="ticket-count">No resolved tickets.</p>
           ) : null}
         </>
       ) : null}

@@ -102,7 +102,7 @@ export default function EvidenceForm({ ticket, onSent, onReload }) {
 
   return (
     <section className="ticket-section evidence-form" aria-labelledby="evidence-form-heading">
-      <h2 id="evidence-form-heading">Send evidence of the fix</h2>
+      <h2 id="evidence-form-heading" tabIndex={-1}>Send evidence of the fix</h2>
       <p className="lede">
         {ticket.status === 'rejected'
           ? "Send new evidence that answers the inspector's comment."

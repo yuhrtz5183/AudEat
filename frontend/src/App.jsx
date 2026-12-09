@@ -3,12 +3,14 @@ import { AuthProvider } from './auth/AuthContext.jsx'
 import AuthPage from './auth/AuthPage.jsx'
 import { Fallback, GuestOnly, RequireRole } from './auth/guards.jsx'
 import { InspectionWithoutStore, InspectorHome, StoreDetails } from './home/Home.jsx'
+import LandingPage from './home/LandingPage.jsx'
 import InspectionHistory from './inspector/InspectionHistory.jsx'
 import InspectionPage from './inspector/InspectionPage.jsx'
 import ReviewQueue from './inspector/ReviewQueue.jsx'
 import StartInspection from './inspector/StartInspection.jsx'
 import TicketPage from './inspector/TicketPage.jsx'
 import MyInspections from './owner/MyInspections.jsx'
+import MyInspection from './owner/MyInspection.jsx'
 import MyTicket from './owner/MyTicket.jsx'
 import MyTickets from './owner/MyTickets.jsx'
 import OwnerHome from './owner/OwnerHome.jsx'
@@ -18,6 +20,7 @@ export default function App() {
     <AuthProvider>
       <Routes>
         <Route element={<GuestOnly />}>
+          <Route path="/" element={<LandingPage />} />
           {/* AuthPage renders both modes itself, so the leaves have no element. */}
           <Route element={<AuthPage />}>
             <Route path="/login" element={null} />
@@ -40,6 +43,7 @@ export default function App() {
           <Route path="/my-store/tickets" element={<MyTickets />} />
           <Route path="/my-store/tickets/:ticketId" element={<MyTicket />} />
           <Route path="/my-store/inspections" element={<MyInspections />} />
+          <Route path="/my-store/inspections/:inspectionId" element={<MyInspection />} />
         </Route>
         <Route path="*" element={<Fallback />} />
       </Routes>

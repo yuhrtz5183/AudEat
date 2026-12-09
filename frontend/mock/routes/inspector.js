@@ -8,6 +8,7 @@ import {
   inspectionOf,
   inspectionSummary,
   isEditableBy,
+  isFollowUp,
   notFound,
   nowInstant,
   recordFollowUpResult,
@@ -223,7 +224,8 @@ export const inspectorRoutes = [
       if (result.compliant !== false || inspection.status !== 'submitted') {
         throw conflict('Only a flagged issue on a submitted inspection can have a remediation ticket.')
       }
-      if (db.remediationTickets.some((ticket) => ticket.resultId === result.id)) {
+      // A follow-up re-checks an issue that already has a ticket.
+      if (isFollowUp(inspection) || db.remediationTickets.some((ticket) => ticket.resultId === result.id)) {
         throw conflict('This issue already has a remediation ticket.')
       }
 
@@ -232,6 +234,7 @@ export const inspectorRoutes = [
       if (!text) errors.requiredRemediation = 'Describe the required remediation.'
       else if (text.length > 1000) errors.requiredRemediation = 'Use 1000 characters or fewer.'
       if (!body?.deadline) errors.deadline = 'A deadline is required.'
+      else if (body.deadline < today) errors.deadline = 'The deadline must be today or later.'
       if (Object.keys(errors).length > 0) throw new HttpError(400, { errors })
 
       const ticket = db.insert('remediationTickets', {

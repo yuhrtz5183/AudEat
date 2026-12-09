@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { ApiError } from '../api/client.js'
 import { createTicket } from '../api/inspector.js'
+import { LAST_DATE, localToday } from '../owner/dates.js'
 
-function validate({ requiredRemediation, deadline }) {
+function validate({ requiredRemediation, deadline }, today) {
   const errors = {}
   const text = requiredRemediation.trim()
   if (!text) errors.requiredRemediation = 'Describe the required remediation.'
   else if (text.length > 1000) errors.requiredRemediation = 'Use 1000 characters or fewer.'
   if (!deadline) errors.deadline = 'A deadline is required.'
+  else if (deadline < today) errors.deadline = 'The deadline must be today or later.'
   return errors
 }
 
@@ -24,11 +26,12 @@ export default function CreateTicketForm({ resultId, onCreated }) {
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState(null)
   const [pending, setPending] = useState(false)
+  const today = localToday()
 
   async function onSubmit(event) {
     event.preventDefault()
     if (pending) return
-    const nextErrors = validate({ requiredRemediation, deadline })
+    const nextErrors = validate({ requiredRemediation, deadline }, today)
     setErrors(nextErrors)
     setFormError(null)
     if (Object.keys(nextErrors).length > 0) {
@@ -56,6 +59,7 @@ export default function CreateTicketForm({ resultId, onCreated }) {
         <label htmlFor={`ticket-${resultId}-requiredRemediation`}>Required remediation</label>
         <textarea
           id={`ticket-${resultId}-requiredRemediation`}
+          placeholder="Describe what needs to be fixed…"
           value={requiredRemediation}
           onChange={(event) => {
             setRequiredRemediation(event.target.value)
@@ -76,6 +80,8 @@ export default function CreateTicketForm({ resultId, onCreated }) {
         <input
           id={`ticket-${resultId}-deadline`}
           type="date"
+          min={today}
+          max={LAST_DATE}
           value={deadline}
           onChange={(event) => {
             setDeadline(event.target.value)

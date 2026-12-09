@@ -4,6 +4,8 @@ import com.audeat.auth.AuthExceptions.InvalidFields;
 import com.audeat.checklist.ChecklistRequirementRepository;
 import com.audeat.common.ApiExceptions.Conflict;
 import com.audeat.common.ApiExceptions.NotFound;
+import com.audeat.common.DatabaseErrors;
+import com.audeat.common.InputRules;
 import com.audeat.inspection.Inspection;
 import com.audeat.inspection.InspectionDetailResponse;
 import com.audeat.inspection.InspectionRepository;
@@ -262,8 +264,9 @@ public class InspectorService {
 
   /**
    * AC 3.1, 3.2. The checks run in this order: 404, then 409 when the result cannot take a ticket,
-   * then the 400 field errors. A duplicate create, including one that races the unique constraint,
-   * is a 409 and saves nothing.
+   * then the 400 field errors. A deadline of today is allowed (AC 11.3), a past one is not, because
+   * the ticket would be overdue before the owner could see it. A duplicate create, including one
+   * that races the unique constraint, is a 409 and saves nothing.
    */
   @Transactional
   public TicketDetailResponse createTicket(long resultId, CreateTicketRequest request) {
@@ -273,7 +276,8 @@ public class InspectorService {
     if (!result.isFlagged() || inspection.getStatus() != InspectionStatus.SUBMITTED) {
       throw new Conflict(NOT_A_FLAGGED_ISSUE);
     }
-    if (tickets.existsByResultId(resultId)) {
+    // A follow-up re-checks an issue whose own ticket is open again when it is still not fixed.
+    if (inspection.isFollowUp() || tickets.existsByResultId(resultId)) {
       throw new Conflict(ALREADY_HAS_TICKET);
     }
 
@@ -286,6 +290,10 @@ public class InspectorService {
     }
     if (request.deadline() == null) {
       errors.put("deadline", "A deadline is required.");
+    } else if (request.deadline().isAfter(InputRules.LAST_DATE)) {
+      errors.put("deadline", "Enter a valid date.");
+    } else if (request.deadline().isBefore(LocalDate.now(clock))) {
+      errors.put("deadline", "The deadline must be today or later.");
     }
     if (!errors.isEmpty()) {
       throw new InvalidFields(errors);
@@ -296,8 +304,11 @@ public class InspectorService {
           tickets.saveAndFlush(
               new RemediationTicket(result, text, request.deadline(), clock.instant()));
       return ticketViews.detail(ticket);
-    } catch (DataIntegrityViolationException alreadySaved) {
-      throw new Conflict(ALREADY_HAS_TICKET);
+    } catch (DataIntegrityViolationException e) {
+      if (DatabaseErrors.isDuplicate(e)) {
+        throw new Conflict(ALREADY_HAS_TICKET);
+      }
+      throw e;
     }
   }
 }

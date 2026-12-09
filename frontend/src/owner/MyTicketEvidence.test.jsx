@@ -23,12 +23,16 @@ function openTicket(text, { override } = {}) {
 
 const png = (name = 'fix.png') => new File([PNG_1x1], name, { type: 'image/png' })
 
-/** The value next to a term of a details list, e.g. fact(section, 'Status'). */
+/** The value next to a term of a details list, e.g. fact(section, "Inspector's decision"). */
 function fact(container, term) {
   return within(container).getByText(term, { selector: 'dt' }).nextElementSibling
 }
 
-const status = () => fact(screen.getByRole('region', { name: 'Remediation' }), 'Status')
+/** The ticket's current status, shown next to the "Remediation" heading. */
+function status() {
+  const remediation = screen.getByRole('region', { name: 'Remediation' })
+  return within(remediation).getByRole('heading', { name: 'Remediation' }).nextElementSibling
+}
 
 async function form() {
   const region = await screen.findByRole('region', { name: 'Send evidence of the fix' })
@@ -111,7 +115,7 @@ describe('a store owner sends evidence of a fix (US 5)', () => {
 
   it('AC 5.1: sends new evidence for a rejected ticket, up to five photos', async () => {
     const { backend, fetch, user, ticket, submissionsPath } = openTicket('Label and date')
-    expect(await screen.findByText(/^Action required:/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Action required/)).toBeInTheDocument()
 
     const files = [1, 2, 3, 4, 5].map((n) => png(`label-${n}.png`))
     await sendEvidence(user, { comment: 'Close-ups of every label.', files })
@@ -119,7 +123,7 @@ describe('a store owner sends evidence of a fix (US 5)', () => {
     expect(await screen.findByText('Evidence sent. The inspector will review it.')).toBeInTheDocument()
     expect(requestsTo(fetch, submissionsPath)[0].getAll('files')).toHaveLength(5)
     expect(status()).toHaveTextContent(/^Awaiting review$/)
-    expect(screen.queryByText(/^Action required:/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Action required/)).not.toBeInTheDocument()
 
     const submissions = [
       ...within(screen.getByRole('region', { name: 'Your evidence' }))

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { renderApp, requestsTo, signInAs, stubApi } from '../test/renderApp.jsx'
 
@@ -27,9 +27,11 @@ describe('a store owner sees their store (US 15)', () => {
     signInAs('owner')
     const { user } = renderApp('/my-store')
 
-    const tickets = await screen.findByRole('link', { name: 'My remediation tickets' })
+    // The links of the page itself: the navigation bar also has a "History" link.
+    const overview = within(await screen.findByRole('region', { name: 'Store overview' }))
+    const tickets = overview.getByRole('link', { name: 'View remediation tickets' })
     expect(tickets).toHaveAttribute('href', '/my-store/tickets')
-    expect(screen.getByRole('link', { name: 'Inspection history' })).toHaveAttribute(
+    expect(overview.getByRole('link', { name: 'History' })).toHaveAttribute(
       'href',
       '/my-store/inspections',
     )
@@ -61,7 +63,10 @@ describe('a store owner sees their store (US 15)', () => {
     signInAs('owner')
     renderApp('/my-store')
 
-    expect(await screen.findByText('1 ticket needs further action')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /^1\s*Ticket needs further action$/ })).toHaveAttribute(
+      'href',
+      '/my-store/tickets?filter=needs-action',
+    )
   })
 
   it('AC 15.1 + 6.2: shows no further-action notice when nothing was rejected', async () => {
@@ -70,7 +75,12 @@ describe('a store owner sees their store (US 15)', () => {
     renderApp('/my-store')
 
     expect(await screen.findByText('2 open remediation tickets')).toBeInTheDocument()
-    expect(screen.queryByText(/further action/)).not.toBeInTheDocument()
+    // Only the count remains, at 0, and it does not point to tickets that were sent back.
+    expect(screen.getByRole('link', { name: /^0\s*Tickets need further action$/ })).toHaveAttribute(
+      'href',
+      '/my-store/tickets',
+    )
+    expect(screen.getAllByText(/action/i)).toHaveLength(1)
   })
 
   it('AC 15.1: names the store from the session while it loads', async () => {
@@ -81,7 +91,7 @@ describe('a store owner sees their store (US 15)', () => {
 
     expect(screen.getByRole('heading', { name: 'Blue Plate Diner' })).toBeInTheDocument()
     expect(screen.getByText('Loading your store…')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'My remediation tickets' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'View remediation tickets' })).not.toBeInTheDocument()
 
     finish(myStore({ openTicketCount: 5, rejectedCount: 1 }))
     expect(await screen.findByText('5 open remediation tickets')).toBeInTheDocument()

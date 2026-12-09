@@ -99,6 +99,24 @@ class CreateTicketApiTest {
   }
 
   @Test
+  @DisplayName("AC 3.1: a past deadline is not valid; today is, and is not overdue")
+  void deadlineMustNotBePast() throws Exception {
+    InspectionResult issue = flaggedIssue();
+    LocalDate today = LocalDate.now(clock);
+
+    create(inspector, issue.getId(), body(FIX, today.minusDays(1)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors.length()").value(1))
+        .andExpect(jsonPath("$.errors.deadline").value("The deadline must be today or later."));
+    assertThat(tickets.count()).isZero();
+
+    create(inspector, issue.getId(), body(FIX, today))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.overdue").value(false))
+        .andExpect(jsonPath("$.daysRemaining").value(0));
+  }
+
+  @Test
   @DisplayName("a second ticket for the same issue is refused")
   void oneTicketPerIssue() throws Exception {
     InspectionResult issue = flaggedIssue();

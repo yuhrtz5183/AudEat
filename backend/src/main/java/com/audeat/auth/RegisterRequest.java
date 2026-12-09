@@ -18,7 +18,7 @@ public record RegisterRequest(
         String lastName,
     @NotBlank(message = "Enter your email.")
         @Pattern(regexp = AuthService.EMAIL_PATTERN, message = "Enter a valid email address.")
-        @Size(max = 254, message = "Use 254 characters or fewer.")
+        @Size(max = AuthService.MAX_EMAIL_LENGTH, message = "Use 254 characters or fewer.")
         String email,
     @NotNull(message = "Enter your password.")
         @Size(min = 8, message = "Use at least 8 characters.")

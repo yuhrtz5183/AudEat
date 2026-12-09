@@ -34,3 +34,6 @@ build/
 
 ### Local H2 database (dev profile) ###
 data/
+
+### Jazzer's working corpus (failing inputs are kept in src/test/resources) ###
+.cifuzz-corpus/

@@ -160,12 +160,21 @@ describe('US 13 Log in', () => {
     expect(screen.queryByText('Caps Lock is on')).not.toBeInTheDocument()
   })
 
-  it.each(['/stores', '/my-store', '/', '/inspections/42'])('AC 13.3: redirects %s to login when not logged in', (path) => {
+  it.each(['/stores', '/my-store', '/inspections/42', '/no-such-page'])('AC 13.3: redirects %s to login when not logged in', (path) => {
     stubApi()
     renderApp(path)
 
     expect(screen.getByTestId('location')).toHaveTextContent('/login')
     expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument()
+  })
+
+  it('shows the main landing page at / when not logged in', () => {
+    stubApi()
+    renderApp('/')
+
+    expect(screen.getByTestId('location')).toHaveTextContent('/')
+    expect(screen.getByRole('heading', { level: 1, name: /clear inspections/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Sign in to AudEat' })).toHaveAttribute('href', '/login')
   })
 
   it('AC 13.3: lets the registration page through when not logged in', () => {

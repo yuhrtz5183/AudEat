@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../api/client.js'
 import { reviewTicket } from '../api/inspector.js'
+import { LAST_DATE, localToday, localTomorrow } from '../owner/dates.js'
 
 const DECISIONS = [
-  { value: 'approved', label: 'Approve' },
-  { value: 'rejected', label: 'Reject' },
-  { value: 'follow_up', label: 'Schedule a follow-up' },
+  { value: 'approved', label: 'Approve', hint: 'Resolve the issue' },
+  { value: 'rejected', label: 'Reject', hint: 'Send back for more work' },
+  { value: 'follow_up', label: 'Schedule a follow-up', hint: 'Inspect again later' },
 ]
 
 function validate({ decision, comment, followUpDate }, today) {
@@ -46,7 +47,7 @@ export default function ReviewForm({ ticketId, onReviewed }) {
   const [formError, setFormError] = useState(null)
   const [pending, setPending] = useState(false)
   const alertRef = useRef(null)
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
 
   useEffect(() => {
     if (formError) alertRef.current?.focus()
@@ -88,10 +89,10 @@ export default function ReviewForm({ ticketId, onReviewed }) {
   return (
     <form className="review-form" onSubmit={onSubmit} noValidate>
       <fieldset className={errors.decision ? 'invalid' : undefined}>
-        <legend>Decision</legend>
-        <div className="choice-row">
+        <legend>Select an outcome</legend>
+        <div className="decision-grid">
           {DECISIONS.map((option) => (
-            <label key={option.value} className="choice">
+            <label key={option.value} className="decision-card">
               <input
                 id={option.value === 'approved' ? 'review-decision' : undefined}
                 type="radio"
@@ -103,7 +104,8 @@ export default function ReviewForm({ ticketId, onReviewed }) {
                   setErrors(({ decision: _cleared, ...rest }) => rest)
                 }}
               />
-              {option.label}
+              <span className="decision-label">{option.label}</span>
+              <span className="decision-hint" aria-hidden="true">{option.hint}</span>
             </label>
           ))}
         </div>
@@ -112,18 +114,37 @@ export default function ReviewForm({ ticketId, onReviewed }) {
 
       <div className={errors.comment ? 'field invalid' : 'field'}>
         <label htmlFor="review-comment">
-          Comment{decision === 'rejected' ? '' : ' (optional)'}
+          {decision === 'rejected' ? 'Why is more work needed?' : 'Note for the owner (optional)'}
         </label>
         <textarea
           id="review-comment"
           value={comment}
+          placeholder={
+            decision === 'rejected'
+              ? 'Describe what still needs to be fixed...'
+              : 'Share any useful context with the owner...'
+          }
           onChange={(event) => {
             setComment(event.target.value)
             setErrors(({ comment: _cleared, ...rest }) => rest)
           }}
           aria-invalid={errors.comment ? 'true' : 'false'}
-          aria-describedby={errors.comment ? 'review-comment-error' : undefined}
+          aria-required={decision === 'rejected' ? 'true' : 'false'}
+          aria-describedby={
+            decision === 'rejected'
+              ? errors.comment
+                ? 'review-comment-error review-comment-required'
+                : 'review-comment-required'
+              : errors.comment
+                ? 'review-comment-error'
+                : undefined
+          }
         />
+        {decision === 'rejected' ? (
+          <p id="review-comment-required" className="hint">
+            Explain what still needs to be fixed so the owner knows what to do next.
+          </p>
+        ) : null}
         <FieldError id="review-comment-error" error={errors.comment} />
       </div>
 
@@ -133,6 +154,8 @@ export default function ReviewForm({ ticketId, onReviewed }) {
           <input
             id="review-followUpDate"
             type="date"
+            min={localTomorrow()}
+            max={LAST_DATE}
             value={followUpDate}
             onChange={(event) => {
               setFollowUpDate(event.target.value)
@@ -151,7 +174,7 @@ export default function ReviewForm({ ticketId, onReviewed }) {
         </p>
       ) : null}
       <button type="submit" className="submit" disabled={pending}>
-        {pending ? 'Recording…' : 'Record decision'}
+        {pending ? 'Saving decision…' : decision === 'approved' ? 'Approve remediation' : decision === 'rejected' ? 'Send back to owner' : decision === 'follow_up' ? 'Schedule follow-up' : 'Choose an outcome'}
       </button>
     </form>
   )

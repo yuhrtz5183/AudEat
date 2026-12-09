@@ -11,6 +11,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), env.VITE_API_URL ? null : mockApi()],
     test: {
       environment: 'jsdom',
+      // The backend's zone. In UTC, a test could not tell the local day from the UTC day.
+      env: { TZ: 'America/Chicago' },
       setupFiles: ['./src/test/setup.js'],
       include: ['src/**/*.test.{js,jsx}', 'mock/**/*.test.js'],
     },

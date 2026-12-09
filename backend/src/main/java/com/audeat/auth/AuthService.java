@@ -4,6 +4,7 @@ import com.audeat.auth.AuthExceptions.EmailAlreadyRegistered;
 import com.audeat.auth.AuthExceptions.InvalidCredentials;
 import com.audeat.auth.AuthExceptions.InvalidFields;
 import com.audeat.auth.AuthExceptions.UnknownUser;
+import com.audeat.common.DatabaseErrors;
 import com.audeat.security.TokenService;
 import com.audeat.store.Store;
 import com.audeat.store.StoreRepository;
@@ -27,6 +28,8 @@ public class AuthService {
 
   /** Same rule as the frontend's validate.js. */
   static final String EMAIL_PATTERN = "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$";
+
+  static final int MAX_EMAIL_LENGTH = 254;
 
   /** BCrypt only reads the first 72 bytes of a password. */
   private static final int MAX_PASSWORD_BYTES = 72;
@@ -60,6 +63,10 @@ public class AuthService {
     String email = normalizeEmail(request.email());
     Map<String, String> errors = new LinkedHashMap<>();
 
+    // Lower-casing can make an email longer than RegisterRequest measured, e.g. U+0130.
+    if (email.length() > MAX_EMAIL_LENGTH) {
+      errors.put("email", "Use " + MAX_EMAIL_LENGTH + " characters or fewer.");
+    }
     if (request.password().getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
       errors.put("password", "Use a shorter password.");
     }
@@ -95,7 +102,10 @@ public class AuthService {
       users.saveAndFlush(user);
     } catch (DataIntegrityViolationException e) {
       // Another request registered the same email between the check and the insert.
-      throw new EmailAlreadyRegistered();
+      if (DatabaseErrors.isDuplicate(e)) {
+        throw new EmailAlreadyRegistered();
+      }
+      throw e;
     }
     return UserResponse.from(user);
   }

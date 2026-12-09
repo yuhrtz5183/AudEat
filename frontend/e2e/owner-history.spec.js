@@ -16,19 +16,21 @@ async function signIn(page, { email, password }) {
 
 test("AC 9.1: a store owner sees their store's inspections, newest first, with dates and violations", async ({ page }) => {
   await signIn(page, BLUE_PLATE_OWNER)
-  await page.getByRole('link', { name: 'Inspection history' }).click()
+  // The store page's own link: the navigation bar also has "History".
+  const overview = page.getByRole('region', { name: 'Store overview' })
+  await overview.getByRole('link', { name: 'History', exact: true }).click()
   await expect(page).toHaveURL(/\/my-store\/inspections$/)
 
   const list = page.getByRole('list', { name: 'Inspections' })
   const items = list.getByRole('listitem')
   // Blue Plate's three completed inspections; the scheduled follow-up (a draft) is not listed.
   await expect(items).toHaveCount(3)
-  await expect(items.locator('dd').filter({ hasText: /violation/ })).toHaveText([
-    '6 violations',
-    'No violations',
-    '1 violation',
+  await expect(items.getByText(/violation/)).toHaveText([
+    'Inspected by Ivy Inspector · 6 violations',
+    'Inspected by Ivy Inspector · No violations',
+    'Inspected by Ivy Inspector · 1 violation',
   ])
-  await expect(page.getByText('Follow-up inspection')).toHaveCount(0)
+  await expect(page.getByText('Follow-up')).toHaveCount(0)
   await expect(page.getByText('No inspections recorded for this store')).toHaveCount(0)
   // Each date is shown as text, e.g. "Oct 27, 2026" (the value depends on today, so only its form).
   await expect(items.locator('time')).toHaveText(Array(3).fill(/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/))

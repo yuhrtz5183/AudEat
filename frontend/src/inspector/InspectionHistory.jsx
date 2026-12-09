@@ -38,8 +38,12 @@ export default function InspectionHistory() {
   const { status, inspections, retry } = useHistory(storeId)
 
   return (
-    <HomeShell title="Inspection history">
-      {store ? <h2 className="store-name">{store.name}</h2> : null}
+    <HomeShell title="Inspection History">
+      {store ? (
+        <p className="lede">
+          <strong>{store.name}</strong> · {store.address}
+        </p>
+      ) : null}
       {stores.status === 'ready' && !store ? <p className="lede">This store could not be found.</p> : null}
       {status === 'loading' ? <p className="lede">Loading inspection history…</p> : null}
       {status === 'error' ? (
@@ -52,28 +56,43 @@ export default function InspectionHistory() {
       ) : null}
       {status === 'ready' && inspections.length === 0 ? <p className="lede">{NO_INSPECTIONS}</p> : null}
       {status === 'ready' && inspections.length > 0 ? (
-        <ul className="ticket-list" aria-label="Inspections">
-          {inspections.map((inspection) => (
-            <li key={inspection.id} className="ticket-card">
-              <Link className="ticket-title" to={`/inspections/${inspection.id}`}>
-                <time dateTime={inspection.inspectionDate}>{formatDate(inspection.inspectionDate)}</time>
-                {' · '}
-                {violationsText(inspection.violationCount)}
-              </Link>
-              {inspection.followUp ? (
-                <p>
-                  <span className="badge history-badge">Follow-up inspection</span>
-                </p>
-              ) : null}
-              <dl className="ticket-facts">
-                <div>
-                  <dt>Inspector</dt>
-                  <dd>{inspection.inspectorName}</dd>
-                </div>
-              </dl>
-            </li>
-          ))}
-        </ul>
+        <>
+          <p className="store-count">
+            {inspections.length} {inspections.length === 1 ? 'inspection' : 'inspections'}
+          </p>
+          <ul className="ticket-list" aria-label="Inspections">
+            {inspections.map((inspection) => (
+              <li key={inspection.id}>
+                <Link
+                  className="store-card recent-inspection-card"
+                  to={`/inspections/${inspection.id}`}
+                  aria-label={`${formatDate(inspection.inspectionDate)} · ${violationsText(inspection.violationCount)}`}
+                >
+                  <div className="history-card-top">
+                    <span className="store-name">
+                      <time dateTime={inspection.inspectionDate}>
+                        {formatDate(inspection.inspectionDate)}
+                      </time>
+                    </span>
+                    <span
+                      className={
+                        inspection.violationCount === 0
+                          ? 'badge badge-compliant'
+                          : 'badge badge-flagged'
+                      }
+                    >
+                      {violationsText(inspection.violationCount)}
+                    </span>
+                    {inspection.followUp ? (
+                      <span className="badge history-badge">Follow-up inspection</span>
+                    ) : null}
+                  </div>
+                  <span className="store-address">Inspector: {inspection.inspectorName}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
       ) : null}
       <Link className="text-button back-link" to={store ? `/stores/${store.id}` : '/stores'}>
         Back to {store ? 'store' : 'stores'}

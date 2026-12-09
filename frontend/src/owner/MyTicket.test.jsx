@@ -24,6 +24,17 @@ function fact(container, term) {
   return within(container).getByText(term, { selector: 'dt' }).nextElementSibling
 }
 
+/** The ticket's current status, shown next to the "Remediation" heading. */
+function ticketStatus() {
+  const remediation = screen.getByRole('region', { name: 'Remediation' })
+  return within(remediation).getByRole('heading', { name: 'Remediation' }).nextElementSibling
+}
+
+/** Every line of the banner on a rejected ticket; the last one is the inspector's reason. */
+function actionRequired() {
+  return [...screen.getByText('Action required').parentElement.children].map((line) => line.textContent)
+}
+
 describe("a store owner sees one remediation ticket's details (AC 4.2)", () => {
   it('AC 4.2: shows the issue, the inspector\'s comment, the issue photo and the status', async () => {
     const { backend, fetch, ticket } = openTicket('Repair the cooler')
@@ -38,10 +49,10 @@ describe("a store owner sees one remediation ticket's details (AC 4.2)", () => {
     expect(requestsTo(fetch, `/api/photos/${photo.id}`)).toHaveLength(1)
 
     const remediation = screen.getByRole('region', { name: 'Remediation' })
-    expect(fact(remediation, 'Status')).toHaveTextContent('Overdue · Open')
+    expect(ticketStatus()).toHaveTextContent('Overdue · Open')
     expect(fact(remediation, 'Deadline')).toHaveTextContent('Nov 2, 2026')
     expect(fact(remediation, 'Deadline')).toHaveTextContent('2 days overdue')
-    expect(fact(remediation, 'Required remediation')).toHaveTextContent(
+    expect(within(remediation).getByText('What needs to be done').nextElementSibling).toHaveTextContent(
       'Repair the cooler and log temperatures twice daily.',
     )
     expect(screen.queryByText(/Action required/)).not.toBeInTheDocument()
@@ -76,7 +87,7 @@ describe("a store owner sees one remediation ticket's details (AC 4.2)", () => {
 
     expect(await screen.findByText('No photos were taken of this issue.')).toBeInTheDocument()
     const remediation = screen.getByRole('region', { name: 'Remediation' })
-    expect(fact(remediation, 'Status')).toHaveTextContent(/^Open$/)
+    expect(ticketStatus()).toHaveTextContent(/^Open$/)
     expect(fact(remediation, 'Deadline')).toHaveTextContent('Due today')
   })
 
@@ -84,9 +95,10 @@ describe("a store owner sees one remediation ticket's details (AC 4.2)", () => {
     openTicket('Label and date')
 
     const reason = 'The photo does not show the labels; please send a close-up.'
-    expect(await screen.findByText(`Action required: ${reason}`)).toBeInTheDocument()
+    expect(await screen.findByText('Action required')).toBeInTheDocument()
+    expect(actionRequired()).toEqual(['Action required', 'Update the fix and send new evidence', reason])
     const remediation = screen.getByRole('region', { name: 'Remediation' })
-    expect(fact(remediation, 'Status')).toHaveTextContent('Rejected')
+    expect(ticketStatus()).toHaveTextContent('Rejected')
     expect(fact(remediation, 'Deadline')).toHaveTextContent('3 days left')
 
     const evidence = screen.getByRole('region', { name: 'Your evidence' })
@@ -124,16 +136,18 @@ describe("a store owner sees one remediation ticket's details (AC 4.2)", () => {
     )
     expect(within(submissions[1]).getByText('Sent a close-up of the labels.')).toBeInTheDocument()
     // The latest review is the action required now.
-    expect(
-      screen.getByText('Action required: Two containers still have no date.'),
-    ).toBeInTheDocument()
+    expect(actionRequired()).toEqual([
+      'Action required',
+      'Update the fix and send new evidence',
+      'Two containers still have no date.',
+    ])
   })
 
   it('AC 4.2 + 7.1: shows the scheduled follow-up date and the review comment', async () => {
     openTicket('Store raw meat')
 
     const remediation = await screen.findByRole('region', { name: 'Remediation' })
-    expect(fact(remediation, 'Status')).toHaveTextContent('Follow-up scheduled')
+    expect(ticketStatus()).toHaveTextContent('Follow-up scheduled')
     expect(fact(remediation, 'Follow-up inspection')).toHaveTextContent('Nov 6, 2026')
     const evidence = screen.getByRole('region', { name: 'Your evidence' })
     expect(fact(evidence, "Inspector's decision")).toHaveTextContent('Follow-up inspection needed')
@@ -148,9 +162,7 @@ describe("a store owner sees one remediation ticket's details (AC 4.2)", () => {
     const evidence = await screen.findByRole('region', { name: 'Your evidence' })
     expect(within(evidence).getByText('Replaced all cutting boards and added a sanitizer log.')).toBeInTheDocument()
     expect(fact(evidence, "Inspector's decision")).toHaveTextContent('Waiting for review')
-    expect(fact(screen.getByRole('region', { name: 'Remediation' }), 'Status')).toHaveTextContent(
-      'Awaiting review',
-    )
+    expect(ticketStatus()).toHaveTextContent('Awaiting review')
   })
 
   it("AC 4.2: shows a completed follow-up inspection's comment", async () => {
@@ -162,9 +174,7 @@ describe("a store owner sees one remediation ticket's details (AC 4.2)", () => {
     const followUps = await screen.findByRole('region', { name: 'Follow-up inspections' })
     expect(fact(followUps, 'Result')).toHaveTextContent('Issue fixed')
     expect(fact(followUps, "Inspector's comment")).toHaveTextContent('No flies seen; drain cleaned.')
-    expect(fact(screen.getByRole('region', { name: 'Remediation' }), 'Status')).toHaveTextContent(
-      /^Approved$/,
-    )
+    expect(ticketStatus()).toHaveTextContent(/^Approved$/)
   })
 
   it("AC 4.2 + 9.2: another store's ticket is not found", async () => {
